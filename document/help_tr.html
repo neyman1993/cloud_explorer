@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="tr">
+<head><meta charset="utf-8"><title>Cloud Explorer — yardım</title></head>
+<body>
+<h1>Cloud Explorer — yardım</h1>
+<p><strong>Cloud Explorer</strong> — rclone üzerinden bulut disklerini yönetmek için erişilebilir bir programdır. Klavye ve ekran okuyucular (NVDA dahil) ile kullanım için tasarlanmıştır.</p>
+
+<h2>Önemli bilgi</h2>
+<p>Program bulutlara bağlanmak için rclone kullanır. Erişim, rclone ve bulut servisinin kurallarına bağlıdır.</p>
+<p>rclone yapılandırma dosyası şifreli olarak <strong>rclone.dat</strong> içinde saklanır (Windows DPAPI ile korunur). Çalışma sırasında geçici <strong>rclone.tmp</strong> dosyası oluşturulur. Bu dosyaları paylaşmayın.</p>
+<p>Başlangıçta program yeni <strong>rclone.exe</strong> sürümünü otomatik kontrol eder ve güncelleme teklif eder. Ayrıca <strong>Dosya → rclone güncellemesini kontrol et</strong> menüsünden manuel olarak da kontrol edebilirsiniz.</p>
+
+<h2>Desteklenen servisler</h2>
+<p><strong>Hesap yönetimi → Ekle</strong> penceresinde rclone tarafından desteklenen tüm bulut servislerinin aranabilir listesi (Mail.ru, Yandex, Google Drive, Mega, OneDrive, Dropbox, pCloud, Box, Proton Drive, WebDAV, SFTP, FTP, S3 vb.) bulunur. Sürücü adını boş bırakırsanız servis adı ve kullanıcı adınız otomatik kullanılır.</p>
+
+<h2>Ana pencere</h2>
+<p>Üstte bulut listesi, altta geçerli yol ve dosya listesi (Ad, Boyut, Tür, Değiştirilme) bulunur. Sütun başlıklarına tıklayarak sıralama yapılabilir. Çoklu seçim ve Windows Gezgini'nden sürükle-bırak (Drag &amp; Drop) desteklenir.</p>
+
+<h2>Tuşlar</h2>
+<ul>
+<li><strong>Enter</strong> — klasörü veya dosyayı aç</li>
+<li><strong>Backspace</strong> — üst klasöre git</li>
+<li><strong>F5 / Ctrl+R</strong> — listeyi yenile</li>
+<li><strong>F1</strong> — yardım</li>
+<li><strong>F2</strong> — yeniden adlandır</li>
+<li><strong>Delete</strong> — seçili öğeleri sil</li>
+<li><strong>Alt+Enter</strong> — özellikler</li>
+<li><strong>Ctrl+F</strong> — arama</li>
+<li><strong>Ctrl+C</strong> — Windows panosuna kopyala</li>
+<li><strong>Ctrl+X</strong> — taşımak için kes</li>
+<li><strong>Ctrl+V</strong> — yapıştır veya buluta yükle</li>
+<li><strong>Ctrl+D</strong> — indir</li>
+<li><strong>Ctrl+L</strong> — genel bağlantı kopyala</li>
+<li><strong>Ctrl+Shift+N</strong> — klasör oluştur</li>
+<li><strong>Ctrl+M</strong> — mevcut bulutu Windows sürücüsü olarak bağla/ayır</li>
+<li><strong>Ctrl+1/2/3</strong> — alan bilgisi</li>
+<li><strong>Ctrl+4</strong> — transfer pencereleri</li>
+</ul>
+
+<h2>Sorun giderme</h2>
+<ul>
+<li>İnterneti kontrol edin</li>
+<li><strong>Dosya → rclone güncellemesini kontrol et</strong> ile rclone'u güncelleyin</li>
+<li><strong>Hesap yönetimi</strong> içinden <strong>Yeniden yetkilendir</strong> seçeneğini kullanın</li>
+</ul>
+<h2>Yerel sürücü bağlama ve Ayarlar</h2>
+<p><strong>Dosya → Yerel sürücü olarak bağla...</strong> (<strong>Ctrl+M</strong>) ile bulutları Bilgisayarım'a bağlayabilirsiniz. <strong>Dosya → WinFsp Sürücüsü...</strong> üzerinden WinFsp güncellemelerini kontrol edebilir veya sürücüyü kaldırabilirsiniz. Sürücüler bağlıyken Windows Gezgini sağ tık menüsünde <strong>Cloud Explorer: Genel bağlantıyı kopyala</strong> görünür ve çıkışta kayıt defterinden otomatik silinir. <strong>Dosya → Ayarlar</strong> içinden Dil, Tema (Sistem / Açık / Koyu) ve Windows ile başlatma ayarlanabilir.</p>
+</body></html>

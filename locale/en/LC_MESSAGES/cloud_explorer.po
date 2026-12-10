@@ -1,0 +1,920 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: cloud_explorer\n"
+"POT-Creation-Date: \n"
+"PO-Revision-Date: \n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: Poedit 3.4.4\n"
+
+msgid "Cloud Explorer"
+msgstr "Cloud Explorer"
+
+msgid "Язык системы"
+msgstr "System language"
+
+msgid "Русский"
+msgstr "Russian"
+
+msgid "English"
+msgstr "English"
+
+msgid "Türkçe"
+msgstr "Turkish"
+
+msgid "Настройки"
+msgstr "Settings"
+
+msgid "Язык"
+msgstr "Language"
+
+msgid "ОК"
+msgstr "OK"
+
+msgid "Отмена"
+msgstr "Cancel"
+
+msgid "Закрыть"
+msgstr "Close"
+
+msgid "Управление аккаунтами"
+msgstr "Accounts management"
+
+msgid "Загрузить файл"
+msgstr "Upload file"
+
+msgid "Создать папку"
+msgstr "Create folder"
+
+msgid "Показать окна передач"
+msgstr "Show transfer windows"
+
+msgid "Очистить корзину Яндекс.Диска"
+msgstr "Clear Yandex Disk trash"
+
+msgid "Очистить корзину Mail.ru"
+msgstr "Clear Mail.ru trash"
+
+msgid "&Файл"
+msgstr "&File"
+
+msgid "Имя"
+msgstr "Name"
+
+msgid "Размер"
+msgstr "Size"
+
+msgid "Тип"
+msgstr "Type"
+
+msgid "Папка"
+msgstr "Folder"
+
+msgid "Файл"
+msgstr "File"
+
+msgid "Свойства"
+msgstr "Properties"
+
+msgid "Полный путь"
+msgstr "Full path"
+
+msgid "Изменен"
+msgstr "Modified"
+
+msgid "неизвестно"
+msgstr "unknown"
+
+msgid "Переименовать"
+msgstr "Rename"
+
+msgid "Новое имя:"
+msgstr "New name:"
+
+msgid "Переименовано в"
+msgstr "Renamed to"
+
+msgid "Ошибка переименования"
+msgstr "Rename error"
+
+msgid "Ошибка"
+msgstr "Error"
+
+msgid "Копировать публичную ссылку"
+msgstr "Copy public link"
+
+msgid "Не удалось получить публичную ссылку"
+msgstr "Could not get public link"
+
+msgid "Публичная ссылка не получена"
+msgstr "Public link not received"
+
+msgid "Ссылка скопирована в буфер обмена"
+msgstr "Link copied to clipboard"
+
+msgid "Ссылка получена, но не удалось скопировать в буфер"
+msgstr "Link received, but failed to copy to clipboard"
+
+msgid "Копировать в..."
+msgstr "Copy to..."
+
+msgid "Переместить в..."
+msgstr "Move to..."
+
+msgid "Скачать"
+msgstr "Download"
+
+#, fuzzy
+msgid "Удалить"
+msgstr ""
+"#-#-#-#-#  0catalog.po (cloud_explorer)  #-#-#-#-#\n"
+"Delete\n"
+"#-#-#-#-#  0catalog.po (cloud_explorer)  #-#-#-#-#\n"
+"Remove"
+
+msgid "Удаление"
+msgstr "Deletion"
+
+msgid "Выберите папку"
+msgstr "Select folder"
+
+msgid "Передача"
+msgstr "Transfer"
+
+msgid "Скачивание"
+msgstr "Downloading"
+
+msgid "Загрузка"
+msgstr "Uploading"
+
+msgid "Выберите папку для скачивания"
+msgstr "Select folder for download"
+
+msgid "Активных или скрытых окон передачи нет"
+msgstr "No active or hidden transfer windows"
+
+msgid "Общий объем"
+msgstr "Total volume"
+
+msgid "Занято"
+msgstr "Used"
+
+msgid "Свободно"
+msgstr "Free"
+
+msgid "гигабайт"
+msgstr "gigabytes"
+
+msgid "Имя:"
+msgstr "Name:"
+
+msgid "Корзина"
+msgstr "Trash"
+
+msgid "Очистить корзину Яндекс.Диска?"
+msgstr "Clear Yandex Disk trash?"
+
+msgid "Очистить корзину Mail.ru?"
+msgstr "Clear Mail.ru trash?"
+
+msgid "Корзина Яндекс.Диска очищена"
+msgstr "Yandex Disk trash cleared"
+
+msgid "Корзина Mail.ru очищена"
+msgstr "Mail.ru trash cleared"
+
+msgid "Не удалось очистить корзину"
+msgstr "Could not clear trash"
+
+msgid "Очистка корзины поддерживается здесь только для Яндекс.Диска и Mail.ru"
+msgstr "Trash cleanup is supported here only for Yandex Disk and Mail.ru"
+
+msgid "Вставка недоступна"
+msgstr "Paste is not available"
+
+msgid "Подготовка передачи..."
+msgstr "Preparing transfer..."
+
+msgid "Скрыть"
+msgstr "Hide"
+
+msgid "--- ОПЕРАЦИЯ ЗАВЕРШЕНА ---"
+msgstr "--- OPERATION COMPLETED ---"
+
+msgid "ПРОГРЕСС"
+msgstr "Progress"
+
+msgid "ДАННЫЕ"
+msgstr "Data"
+
+msgid "СКОРОСТЬ"
+msgstr "Speed"
+
+msgid "ОСТАЛОСЬ"
+msgstr "Remaining"
+
+msgid "ч"
+msgstr "h"
+
+msgid "мин"
+msgstr "min"
+
+msgid "сек"
+msgstr "sec"
+
+msgid "Mail.ru требует пароль приложения:"
+msgstr "Mail.ru requires an app password:"
+
+msgid "Получить пароль на Mail.ru"
+msgstr "Get app password on Mail.ru"
+
+msgid "Имя диска:"
+msgstr "Disk name:"
+
+msgid "Почта:"
+msgstr "Email:"
+
+msgid "Пароль приложения:"
+msgstr "App password:"
+
+msgid "Ваши облака:"
+msgstr "Your clouds:"
+
+msgid "Добавить"
+msgstr "Add"
+
+msgid "Поднять вверх"
+msgstr "Move up"
+
+msgid "Опустить вниз"
+msgstr "Move down"
+
+msgid "Добавить Mega"
+msgstr "Add Mega"
+
+msgid "Логин (email):"
+msgstr "Login (email):"
+
+msgid "Пароль:"
+msgstr "Password:"
+
+msgid "Войти"
+msgstr "Sign in"
+
+msgid "Имя для"
+msgstr "Name for"
+
+msgid "Удалить диск"
+msgstr "Delete disk"
+
+msgid "Заполните имя диска, логин и пароль."
+msgstr "Fill in disk name, login and password."
+
+msgid ""
+"Диск с таким именем уже есть.\n"
+"Измените имя или нажмите Отмена."
+msgstr ""
+"A disk with this name already exists.\n"
+"Change the name or press Cancel."
+
+msgid "Не удалось добавить Mail.ru"
+msgstr "Could not add Mail.ru"
+
+msgid "Заполните имя, логин и пароль."
+msgstr "Fill in name, login and password."
+
+msgid "Mega успешно добавлен."
+msgstr "Mega added successfully."
+
+msgid ""
+"Не удалось войти в Mega.\n"
+"Проверьте логин и пароль."
+msgstr ""
+"Could not log in to Mega.\n"
+"Check login and password."
+
+msgid "Введите имя диска."
+msgstr "Enter disk name."
+
+msgid "Не удалось запустить авторизацию."
+msgstr "Could not start authorization."
+
+msgid "Готово"
+msgstr "Done"
+
+msgid "Поиск"
+msgstr "Search"
+
+msgid "Искать"
+msgstr "Search"
+
+msgid "Открыть"
+msgstr "Open"
+
+msgid "Копировать"
+msgstr "Copy"
+
+msgid "Справка"
+msgstr "Help"
+
+msgid "Выход"
+msgstr "Exit"
+
+msgid "Где искать:"
+msgstr "Search in:"
+
+msgid "Что искать:"
+msgstr "Search for:"
+
+msgid "Облако"
+msgstr "Cloud"
+
+msgid "Путь"
+msgstr "Path"
+
+msgid "Все облака"
+msgstr "All clouds"
+
+msgid "Идет поиск..."
+msgstr "Searching..."
+
+msgid "Найдено"
+msgstr "Found"
+
+msgid "Ничего не найдено"
+msgstr "Nothing found"
+
+msgid "Загрузить папку"
+msgstr "Upload folder"
+
+msgid "Файл или папка скопированы в буфер обмена Windows"
+msgstr "File or folder copied to the Windows clipboard"
+
+msgid "Не удалось скопировать файл или папку в буфер обмена Windows"
+msgstr "Could not copy the file or folder to the Windows clipboard"
+
+msgid "Подготовка к копированию"
+msgstr "Preparing to copy"
+
+msgid "Открыто"
+msgstr "Opened"
+
+msgid "Не удалось открыть файл"
+msgstr "Could not open file"
+
+msgid "Открытие файла"
+msgstr "Opening file"
+
+msgid "Не удалось открыть справку"
+msgstr "Could not open help"
+
+msgid "Файл справки не найден"
+msgstr "Help file not found"
+
+msgid "Выберите файл для загрузки"
+msgstr "Select file to upload"
+
+msgid "Выберите папку для загрузки"
+msgstr "Select folder to upload"
+
+msgid "Загрузка папки"
+msgstr "Uploading folder"
+
+msgid ""
+"Для применения языка требуется перезапуск программы.\n"
+"Перезапустить сейчас?"
+msgstr ""
+"The application needs to be restarted to apply the language.\n"
+"Restart now?"
+
+msgid "Смена языка"
+msgstr "Language change"
+
+msgid "--- ОШИБКА ОПЕРАЦИИ ---"
+msgstr "--- OPERATION ERROR ---"
+
+msgid "Mail.ru"
+msgstr "Mail.ru"
+
+msgid "Mega"
+msgstr "Mega"
+
+msgid "WinFsp"
+msgstr "WinFsp"
+
+msgid "rclone успешно обновлён до версии"
+msgstr "rclone successfully updated to version"
+
+msgid "Авторизация не завершена"
+msgstr "Authorization not completed"
+
+msgid "Авторизация обновлена"
+msgstr "Authorization updated"
+
+msgid "Буква диска уже занята"
+msgstr "Drive letter is already in use"
+
+msgid "В файле не найдено облачных дисков."
+msgstr "No cloud drives found in the file."
+
+msgid "Выберите букву диска для"
+msgstr "Select a drive letter for"
+
+msgid "Выберите облачный сервис"
+msgstr "Select a cloud service"
+
+msgid "Выберите файл rclone.conf"
+msgstr "Select rclone.conf file"
+
+msgid "Выбрать"
+msgstr "Select"
+
+msgid "Вырезано"
+msgstr "Cut"
+
+msgid "Вырезать"
+msgstr "Cut"
+
+msgid "Диск"
+msgstr "Drive"
+
+msgid "Диск (Mount)"
+msgstr "Drive (Mount)"
+
+msgid "Диск добавлен"
+msgstr "Drive added"
+
+msgid "Диск отключён"
+msgstr "Drive unmounted"
+
+msgid "Диск подключён"
+msgstr "Drive mounted"
+
+msgid "Диск с таким именем уже есть."
+msgstr "A drive with this name already exists."
+
+msgid "Для отображения облаков как дисков в «Этот компьютер» требуется драйвер WinFsp.\n\nСкачать и запустить установку WinFsp сейчас?"
+msgstr "WinFsp driver is required to show clouds as drives in 'This PC'.\n\nDownload and run WinFsp installer now?"
+
+msgid "Доступна новая версия rclone"
+msgstr "A new version of rclone is available"
+
+msgid "Доступные сервисы:"
+msgstr "Available services:"
+
+msgid "Загрузка..."
+msgstr "Loading..."
+
+msgid "Заполните обязательные поля"
+msgstr "Fill in the required fields"
+
+msgid "Изменён"
+msgstr "Modified"
+
+msgid "Импорт"
+msgstr "Import"
+
+msgid "Импорт rclone.conf"
+msgstr "Import rclone.conf"
+
+msgid "Импортировано дисков"
+msgstr "Drives imported"
+
+msgid "Имя диска не должно содержать пробелы."
+msgstr "Drive name must not contain spaces."
+
+msgid "Имя диска не должно содержать символы : / \\ * ? \" < > |"
+msgstr "Drive name must not contain : / \\ * ? \" < > |"
+
+msgid "Консоль rclone..."
+msgstr "rclone console..."
+
+msgid "Монтирование"
+msgstr "Mounting"
+
+msgid "Не найден MSI-установщик WinFsp в последнем релизе."
+msgstr "WinFsp MSI installer not found in the latest release."
+
+msgid "Не удалось добавить диск"
+msgstr "Failed to add drive"
+
+msgid "Не удалось запустить установщик WinFsp"
+msgstr "Failed to launch WinFsp installer"
+
+msgid "Не удалось обновить rclone"
+msgstr "Failed to update rclone"
+
+msgid "Не удалось обновить авторизацию"
+msgstr "Failed to refresh authorization"
+
+msgid "Не удалось определить версию rclone."
+msgstr "Failed to determine rclone version."
+
+msgid "Не удалось подключить диск"
+msgstr "Failed to mount drive"
+
+msgid "Не удалось подключить диск."
+msgstr "Failed to mount drive."
+
+msgid "Не удалось получить список сервисов из rclone."
+msgstr "Failed to get the list of services from rclone."
+
+msgid "Не удалось проверить доступ к диску после авторизации."
+msgstr "Failed to verify drive access after authorization."
+
+msgid "Не удалось проверить обновление rclone."
+msgstr "Failed to check for rclone update."
+
+msgid "Не удалось прочитать файл"
+msgstr "Failed to read file"
+
+msgid "Не удалось скачать WinFsp"
+msgstr "Failed to download WinFsp"
+
+msgid "Не удалось скопировать в буфер обмена Windows"
+msgstr "Failed to copy to Windows clipboard"
+
+msgid "Не удалось создать папку"
+msgstr "Failed to create folder"
+
+msgid "Недопустимое имя диска."
+msgstr "Invalid drive name."
+
+msgid "Нет подключённых облаков. Откройте Управление аккаунтами."
+msgstr "No clouds connected. Open Accounts management."
+
+msgid "Нет свободных букв дисков в системе."
+msgstr "No free drive letters available."
+
+msgid "Новое имя диска:"
+msgstr "New drive name:"
+
+msgid "Обновить"
+msgstr "Refresh"
+
+msgid "Обновить rclone.exe сейчас?"
+msgstr "Update rclone.exe now?"
+
+msgid "Обновление rclone"
+msgstr "rclone Update"
+
+msgid "Обновление rclone..."
+msgstr "Updating rclone..."
+
+msgid "Объектов"
+msgstr "Items"
+
+msgid "Отключение диска"
+msgstr "Unmount drive"
+
+msgid "Отключить этот диск?"
+msgstr "Unmount this drive?"
+
+msgid "Открыт браузер для авторизации..."
+msgstr "Browser opened for authorization..."
+
+msgid "Ошибка обновления rclone"
+msgstr "rclone update error"
+
+msgid "Ошибка передачи"
+msgstr "Transfer error"
+
+msgid "Ошибка подключения диска"
+msgstr "Drive mount error"
+
+msgid "Ошибка скачивания WinFsp"
+msgstr "WinFsp download error"
+
+msgid "Ошибка удаления"
+msgstr "Delete error"
+
+msgid "Ошибка чтения папки"
+msgstr "Failed to read folder"
+
+msgid "Папка пуста"
+msgstr "Folder is empty"
+
+msgid "Переавторизовать"
+msgstr "Reauthorize"
+
+msgid "Передача отменена"
+msgstr "Transfer cancelled"
+
+msgid "Подключение диска"
+msgstr "Mounting drive"
+
+msgid "Подключить как диск"
+msgstr "Mount as drive"
+
+msgid "Подключить как диск..."
+msgstr "Mount as drive..."
+
+msgid "Поиск остановлен"
+msgstr "Search stopped"
+
+msgid "Поиск сервиса:"
+msgstr "Search service:"
+
+msgid "Поиск установщика WinFsp..."
+msgstr "Searching for WinFsp installer..."
+
+msgid "Проверить обновление rclone"
+msgstr "Check for rclone update"
+
+msgid "Проверка обновления rclone..."
+msgstr "Checking for rclone update..."
+
+msgid "Скачивание установщика WinFsp..."
+msgstr "Downloading WinFsp installer..."
+
+msgid "Скопировано в буфер обмена Windows"
+msgstr "Copied to Windows clipboard"
+
+msgid "Сначала выберите или добавьте облако."
+msgstr "Select or add a cloud first."
+
+msgid "Стоп"
+msgstr "Stop"
+
+msgid "Текущая версия"
+msgstr "Current version"
+
+msgid "Теперь диск доступен в «Этот компьютер»."
+msgstr "The drive is now available in 'This PC'."
+
+msgid "Требуется WinFsp"
+msgstr "WinFsp Required"
+
+msgid "Удаление..."
+msgstr "Deleting..."
+
+msgid "Удалено"
+msgstr "Deleted"
+
+msgid "Удалить"
+msgstr "Delete"
+
+msgid "Удалить выбранные объекты"
+msgstr "Delete selected items"
+
+msgid "Установлена актуальная версия rclone"
+msgstr "rclone is up to date"
+
+msgid "Установщик WinFsp запущен. Завершите установку и повторите подключение диска."
+msgstr "WinFsp installer started. Complete the installation and try mounting again."
+
+msgid "Этот диск уже подключён."
+msgstr "This drive is already mounted."
+
+msgid "не поддерживается"
+msgstr "not supported"
+
+msgid "сейчас подключён как"
+msgstr "is currently mounted as"
+
+msgid "Cloud Explorer: Копировать публичную ссылку"
+msgstr "Cloud Explorer: Copy public link"
+
+msgid "Авторизация не завершена."
+msgstr "Authorization not completed."
+
+msgid "Авторизация отменена"
+msgstr "Authorization cancelled"
+
+msgid "Выберите букву локального диска для"
+msgstr "Select a local drive letter for"
+
+msgid "Завершите вход в открывшемся окне браузера..."
+msgstr "Complete sign-in in the opened browser window..."
+
+msgid "Заполните логин и пароль."
+msgstr "Enter login and password."
+
+msgid "Запускать вместе с Windows"
+msgstr "Start with Windows"
+
+msgid "Имя диска (оставьте пустым — подставится сервис и логин):"
+msgstr "Drive name (leave empty to use service and login):"
+
+msgid "Локальный диск"
+msgstr "Local drive"
+
+msgid "Не удалось сохранить данные авторизации."
+msgstr "Failed to save authorization data."
+
+msgid "Оставьте имя диска пустым, чтобы подставились сервис и логин."
+msgstr "Leave drive name empty to automatically use service and login."
+
+msgid "Подключить как локальный диск"
+msgstr "Mount as local drive"
+
+msgid "Подключить как локальный диск..."
+msgstr "Mount as local drive..."
+
+msgid "Светлая"
+msgstr "Light"
+
+msgid "Системная"
+msgstr "System"
+
+msgid "Тема:"
+msgstr "Theme:"
+
+msgid "Тёмная"
+msgstr "Dark"
+
+msgid "Язык:"
+msgstr "Language:"
+
+msgid "Доступна новая версия WinFsp"
+msgstr "A new version of WinFsp is available"
+
+msgid "Драйвер WinFsp"
+msgstr "WinFsp Driver"
+
+msgid "Драйвер WinFsp не установлен."
+msgstr "WinFsp driver is not installed."
+
+msgid "Драйвер WinFsp не установлен.\nОн нужен только для подключения облаков как локальных дисков."
+msgstr "WinFsp driver is not installed.\nIt is only needed for mounting clouds as local drives."
+
+msgid "Драйвер WinFsp установлен"
+msgstr "WinFsp driver is installed"
+
+msgid "Драйвер WinFsp..."
+msgstr "WinFsp Driver..."
+
+msgid "Не удалось найти запись удаления WinFsp. Удалите WinFsp через «Параметры Windows → Приложения»."
+msgstr "Could not find WinFsp uninstall entry. Uninstall WinFsp via Windows Settings → Apps."
+
+msgid "Обновление WinFsp"
+msgstr "WinFsp Update"
+
+msgid "Отключить все смонтированные диски и удалить драйвер WinFsp из Windows?"
+msgstr "Unmount all mounted drives and uninstall WinFsp driver from Windows?"
+
+msgid "Отключить локальный диск"
+msgstr "Unmount local drive"
+
+msgid "Проверить обновление"
+msgstr "Check for updates"
+
+msgid "Проверка обновления WinFsp..."
+msgstr "Checking for WinFsp update..."
+
+msgid "Скачать и запустить обновление сейчас?"
+msgstr "Download and run the update now?"
+
+msgid "Удаление WinFsp"
+msgstr "Uninstall WinFsp"
+
+msgid "Удалить WinFsp"
+msgstr "Uninstall WinFsp"
+
+msgid "Установить WinFsp"
+msgstr "Install WinFsp"
+
+msgid "Установлена актуальная версия WinFsp"
+msgstr "WinFsp is up to date"
+
+msgid "Проверять обновления rclone и WinFsp при запуске"
+msgstr "Check for rclone and WinFsp updates on startup"
+
+msgid "Драйвер WinFsp (установить / удалить)..."
+msgstr "WinFsp Driver (install / uninstall)..."
+
+msgid "Сворачивать в системный трей"
+msgstr "Minimize to system tray"
+
+msgid "Свернуть в системный трей"
+msgstr "Minimize to system tray"
+
+msgid "Свёрнуто в системный трей"
+msgstr "Minimized to system tray"
+
+msgid "Открыть Cloud Explorer"
+msgstr "Open Cloud Explorer"
+
+msgid "Основные"
+msgstr "General"
+
+msgid "Горячие клавиши"
+msgstr "Hotkeys"
+
+msgid "Действие"
+msgstr "Action"
+
+msgid "Клавиша"
+msgstr "Key"
+
+msgid "Изменить..."
+msgstr "Change..."
+
+msgid "Сбросить по умолчанию"
+msgstr "Reset to defaults"
+
+msgid "Назначить клавишу"
+msgstr "Assign shortcut"
+
+msgid "Нажмите нужную комбинацию клавиш:"
+msgstr "Press the desired key combination:"
+
+msgid "Очистить"
+msgstr "Clear"
+
+msgid "Эта клавиша уже назначена для"
+msgstr "This shortcut is already assigned to"
+
+msgid "Конфликт клавиш"
+msgstr "Shortcut conflict"
+
+msgid "Обновить список"
+msgstr "Refresh list"
+
+msgid "Озвучить общий объём"
+msgstr "Speak total space"
+
+msgid "Озвучить занятое место"
+msgstr "Speak used space"
+
+msgid "Озвучить свободное место"
+msgstr "Speak free space"
+
+msgid "&Справка"
+msgstr "&Help"
+
+msgid "Cloud Explorer — программа с открытым интерфейсом для работы с облачными хранилищами.\n\n1. Программа распространяется «как есть» (AS IS), без каких-либо гарантий. Разработчик (Neyman Agayev) не несёт ответственности за сбои облачных сервисов или потерю данных.\n\n2. Для подключения к облакам используется библиотека/утилита rclone (rclone.exe).\n\n3. Данные аккаунтов (токены OAuth и пароли приложений) обрабатываются локально через rclone и сохраняются в зашифрованном файле rclone.dat (защита Windows DPAPI для вашей учётной записи)."
+msgstr "Cloud Explorer is an accessible application for managing cloud storage.\n\n1. This software is provided 'AS IS', without warranty of any kind. The developer (Neyman Agayev) is not responsible for cloud service outages or data loss.\n\n2. Cloud connections are powered by the rclone library/utility (rclone.exe).\n\n3. Account credentials (OAuth tokens and app passwords) are processed locally via rclone and stored in an encrypted rclone.dat file (protected by Windows DPAPI for your user account)."
+
+msgid "Автоматически проверять обновления"
+msgstr "Automatically check for updates"
+
+msgid "Вставить"
+msgstr "Paste"
+
+msgid "Доступна новая версия Cloud Explorer"
+msgstr "A new version of Cloud Explorer is available"
+
+msgid "Доступный файловый менеджер для облачных хранилищ с поддержкой клавиатуры и экранных дикторов (NVDA)."
+msgstr "An accessible cloud storage file manager with full keyboard and screen reader (NVDA) support."
+
+msgid "Используемые библиотеки и компоненты"
+msgstr "Libraries and components used"
+
+msgid "Лицензионное соглашение"
+msgstr "License Agreement"
+
+msgid "Не удалось обновить программу"
+msgstr "Failed to update application"
+
+msgid "О программе"
+msgstr "About"
+
+msgid "О программе..."
+msgstr "About..."
+
+msgid "Обновление программы"
+msgstr "Application Update"
+
+msgid "Озвучить версию программы"
+msgstr "Speak application version"
+
+msgid "Отклонить"
+msgstr "Decline"
+
+msgid "Принять"
+msgstr "Accept"
+
+msgid "Проверить обновление программы"
+msgstr "Check for application update"
+
+msgid "Проверка обновления программы..."
+msgstr "Checking for application update..."
+
+msgid "Разработчик"
+msgstr "Developer"
+
+msgid "Скачать и обновить программу сейчас?"
+msgstr "Download and update the application now?"
+
+msgid "Скачивание обновления программы..."
+msgstr "Downloading application update..."
+
+msgid "Установлена актуальная версия программы"
+msgstr "Application is up to date"
+
+msgid "версия"
+msgstr "version"
+
+msgid "для подключения локальных дисков"
+msgstr "for mounting local drives"
+
+msgid "Свернуть или показать окно (трей)"
+msgstr "Minimize or restore window (tray)"
+
+msgid "Окно показано"
+msgstr "Window restored"

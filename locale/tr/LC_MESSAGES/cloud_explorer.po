@@ -1,0 +1,912 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: cloud_explorer\n"
+"POT-Creation-Date: \n"
+"PO-Revision-Date: \n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Language: tr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: Poedit 3.4.4\n"
+
+msgid "Cloud Explorer"
+msgstr "Cloud Explorer"
+
+msgid "Язык системы"
+msgstr "Sistem dili"
+
+msgid "Русский"
+msgstr "Rusça"
+
+msgid "English"
+msgstr "İngilizce"
+
+msgid "Türkçe"
+msgstr "Türkçe"
+
+msgid "Настройки"
+msgstr "Ayarlar"
+
+msgid "Язык"
+msgstr "Dil"
+
+msgid "ОК"
+msgstr "Tamam"
+
+msgid "Отмена"
+msgstr "İptal"
+
+msgid "Закрыть"
+msgstr "Kapat"
+
+msgid "Управление аккаунтами"
+msgstr "Hesap yönetimi"
+
+msgid "Загрузить файл"
+msgstr "Dosya yükle"
+
+msgid "Создать папку"
+msgstr "Klasör oluştur"
+
+msgid "Показать окна передач"
+msgstr "Aktarım pencerelerini göster"
+
+msgid "Очистить корзину Яндекс.Диска"
+msgstr "Yandex Disk çöp kutusunu temizle"
+
+msgid "Очистить корзину Mail.ru"
+msgstr "Mail.ru çöp kutusunu temizle"
+
+msgid "&Файл"
+msgstr "&Dosya"
+
+msgid "Имя"
+msgstr "Ad"
+
+msgid "Размер"
+msgstr "Boyut"
+
+msgid "Тип"
+msgstr "Tür"
+
+msgid "Папка"
+msgstr "Klasör"
+
+msgid "Файл"
+msgstr "Dosya"
+
+msgid "Свойства"
+msgstr "Özellikler"
+
+msgid "Полный путь"
+msgstr "Tam yol"
+
+msgid "Изменен"
+msgstr "Değiştirilme"
+
+msgid "неизвестно"
+msgstr "bilinmiyor"
+
+msgid "Переименовать"
+msgstr "Yeniden adlandır"
+
+msgid "Новое имя:"
+msgstr "Yeni ad:"
+
+msgid "Переименовано в"
+msgstr "Şuna yeniden adlandırıldı"
+
+msgid "Ошибка переименования"
+msgstr "Yeniden adlandırma hatası"
+
+msgid "Ошибка"
+msgstr "Hata"
+
+msgid "Копировать публичную ссылку"
+msgstr "Genel bağlantıyı kopyala"
+
+msgid "Не удалось получить публичную ссылку"
+msgstr "Genel bağlantı alınamadı"
+
+msgid "Публичная ссылка не получена"
+msgstr "Genel bağlantı alınmadı"
+
+msgid "Ссылка скопирована в буфер обмена"
+msgstr "Bağlantı panoya kopyalandı"
+
+msgid "Ссылка получена, но не удалось скопировать в буфер"
+msgstr "Bağlantı alındı ancak panoya kopyalanamadı"
+
+msgid "Копировать в..."
+msgstr "Şuraya kopyala..."
+
+msgid "Переместить в..."
+msgstr "Şuraya taşı..."
+
+msgid "Скачать"
+msgstr "İndir"
+
+msgid "Удалить"
+msgstr "Sil"
+
+msgid "Удаление"
+msgstr "Silme"
+
+msgid "Выберите папку"
+msgstr "Klasör seç"
+
+msgid "Передача"
+msgstr "Aktarım"
+
+msgid "Скачивание"
+msgstr "İndiriliyor"
+
+msgid "Загрузка"
+msgstr "Yükleniyor"
+
+msgid "Выберите папку для скачивания"
+msgstr "İndirme klasörünü seç"
+
+msgid "Активных или скрытых окон передачи нет"
+msgstr "Etkin veya gizli aktarım penceresi yok"
+
+msgid "Общий объем"
+msgstr "Toplam alan"
+
+msgid "Занято"
+msgstr "Kullanılan"
+
+msgid "Свободно"
+msgstr "Boş"
+
+msgid "гигабайт"
+msgstr "gigabayt"
+
+msgid "Имя:"
+msgstr "Ad:"
+
+msgid "Корзина"
+msgstr "Çöp Kutusu"
+
+msgid "Очистить корзину Яндекс.Диска?"
+msgstr "Yandex Disk çöp kutusu temizlensin mi?"
+
+msgid "Очистить корзину Mail.ru?"
+msgstr "Mail.ru çöp kutusu temizlensin mi?"
+
+msgid "Корзина Яндекс.Диска очищена"
+msgstr "Yandex Disk çöp kutusu temizlendi"
+
+msgid "Корзина Mail.ru очищена"
+msgstr "Mail.ru çöp kutusu temizlendi"
+
+msgid "Не удалось очистить корзину"
+msgstr "Çöp kutusu temizlenemedi"
+
+msgid "Очистка корзины поддерживается здесь только для Яндекс.Диска и Mail.ru"
+msgstr "Çöp kutusu temizleme yalnızca Yandex Disk ve Mail.ru için desteklenir"
+
+msgid "Вставка недоступна"
+msgstr "Yapıştırma kullanılamıyor"
+
+msgid "Подготовка передачи..."
+msgstr "Aktarım hazırlanıyor..."
+
+msgid "Скрыть"
+msgstr "Gizle"
+
+msgid "--- ОПЕРАЦИЯ ЗАВЕРШЕНА ---"
+msgstr "--- İŞLEM TAMAMLANDI ---"
+
+msgid "ПРОГРЕСС"
+msgstr "İLERLEME"
+
+msgid "ДАННЫЕ"
+msgstr "VERİ"
+
+msgid "СКОРОСТЬ"
+msgstr "HIZ"
+
+msgid "ОСТАЛОСЬ"
+msgstr "KALAN"
+
+msgid "ч"
+msgstr "sa"
+
+msgid "мин"
+msgstr "dk"
+
+msgid "сек"
+msgstr "sn"
+
+msgid "Mail.ru требует пароль приложения:"
+msgstr "Mail.ru uygulama parolası istiyor:"
+
+msgid "Получить пароль на Mail.ru"
+msgstr "Mail.ru'da uygulama parolası al"
+
+msgid "Имя диска:"
+msgstr "Disk adı:"
+
+msgid "Почта:"
+msgstr "E-posta:"
+
+msgid "Пароль приложения:"
+msgstr "Uygulama parolası:"
+
+msgid "Ваши облака:"
+msgstr "Bulutlarınız:"
+
+msgid "Добавить"
+msgstr "Ekle"
+
+msgid "Поднять вверх"
+msgstr "Yukarı taşı"
+
+msgid "Опустить вниз"
+msgstr "Aşağı taşı"
+
+msgid "Добавить Mega"
+msgstr "Mega ekle"
+
+msgid "Логин (email):"
+msgstr "Giriş (e-posta):"
+
+msgid "Пароль:"
+msgstr "Parola:"
+
+msgid "Войти"
+msgstr "Giriş yap"
+
+msgid "Имя для"
+msgstr "Şunun adı"
+
+msgid "Удалить диск"
+msgstr "Diski sil"
+
+msgid "Заполните имя диска, логин и пароль."
+msgstr "Disk adı, giriş ve parolayı doldurun."
+
+msgid ""
+"Диск с таким именем уже есть.\n"
+"Измените имя или нажмите Отмена."
+msgstr ""
+"Bu ada sahip bir disk zaten var.\n"
+"Adı değiştirin ya da İptal'e basın."
+
+msgid "Не удалось добавить Mail.ru"
+msgstr "Mail.ru eklenemedi"
+
+msgid "Заполните имя, логин и пароль."
+msgstr "kullanıcı  adınızı ve  parolanızı   yazın."
+
+msgid "Mega успешно добавлен."
+msgstr "Mega başarıyla eklendi."
+
+msgid ""
+"Не удалось войти в Mega.\n"
+"Проверьте логин и пароль."
+msgstr ""
+"Mega'ya giriş yapılamadı.\n"
+"Kullanıcı adınını  ve parolayı kontrol edin."
+
+msgid "Введите имя диска."
+msgstr "Disk adını girin."
+
+msgid "Не удалось запустить авторизацию."
+msgstr "Yetkilendirme başlatılamadı."
+
+msgid "Готово"
+msgstr "Bitti"
+
+msgid "Поиск"
+msgstr "Arama"
+
+msgid "Искать"
+msgstr "Ara"
+
+msgid "Открыть"
+msgstr "Aç"
+
+msgid "Копировать"
+msgstr "Kopyala"
+
+msgid "Справка"
+msgstr "Yardım"
+
+msgid "Выход"
+msgstr "Çıkış"
+
+msgid "Где искать:"
+msgstr "Nerede aransın:"
+
+msgid "Что искать:"
+msgstr "Ne aransın:"
+
+msgid "Облако"
+msgstr "Bulut"
+
+msgid "Путь"
+msgstr "Yol"
+
+msgid "Все облака"
+msgstr "Tüm bulutlar"
+
+msgid "Идет поиск..."
+msgstr "Arama yapılıyor..."
+
+msgid "Найдено"
+msgstr "Bulundu"
+
+msgid "Ничего не найдено"
+msgstr "Hiçbir şey bulunamadı"
+
+msgid "Загрузить папку"
+msgstr "Klasör yükle"
+
+msgid "Файл или папка скопированы в буфер обмена Windows"
+msgstr "Dosya veya klasör Windows panosuna kopyalandı"
+
+msgid "Не удалось скопировать файл или папку в буфер обмена Windows"
+msgstr "Dosya veya klasör Windows panosuna kopyalanamadı"
+
+msgid "Подготовка к копированию"
+msgstr "Kopyalama hazırlanıyor"
+
+msgid "Открыто"
+msgstr "Açıldı"
+
+msgid "Не удалось открыть файл"
+msgstr "Dosya açılamadı"
+
+msgid "Открытие файла"
+msgstr "Dosya açılıyor"
+
+msgid "Не удалось открыть справку"
+msgstr "Yardım açılamadı"
+
+msgid "Файл справки не найден"
+msgstr "Yardım dosyası bulunamadı"
+
+msgid "Выберите файл для загрузки"
+msgstr "Yüklenecek dosyayı seçin"
+
+msgid "Выберите папку для загрузки"
+msgstr "Yüklenecek klasörü seçin"
+
+msgid "Загрузка папки"
+msgstr "Klasör yükleniyor"
+
+msgid ""
+"Для применения языка требуется перезапуск программы.\n"
+"Перезапустить сейчас?"
+msgstr ""
+"Dilin uygulanması için programın yeniden başlatılması gerekiyor.\n"
+"Şimdi yeniden başlatılsın mı?"
+
+msgid "Смена языка"
+msgstr "Dil değişimi"
+
+msgid "--- ОШИБКА ОПЕРАЦИИ ---"
+msgstr "--- İŞLEM HATASI ---"
+
+msgid "Mail.ru"
+msgstr "Mail.ru"
+
+msgid "Mega"
+msgstr "Mega"
+
+msgid "WinFsp"
+msgstr "WinFsp"
+
+msgid "rclone успешно обновлён до версии"
+msgstr "rclone başarıyla şu sürüme güncellendi"
+
+msgid "Авторизация не завершена"
+msgstr "Yetkilendirme tamamlanmadı"
+
+msgid "Авторизация обновлена"
+msgstr "Yetkilendirme güncellendi"
+
+msgid "Буква диска уже занята"
+msgstr "Sürücü harfi zaten kullanımda"
+
+msgid "В файле не найдено облачных дисков."
+msgstr "Dosyada bulut sürücüsü bulunamadı."
+
+msgid "Выберите букву диска для"
+msgstr "Şunun için bir sürücü harfi seçin:"
+
+msgid "Выберите облачный сервис"
+msgstr "Bulut servisi seçin"
+
+msgid "Выберите файл rclone.conf"
+msgstr "rclone.conf dosyasını seçin"
+
+msgid "Выбрать"
+msgstr "Seç"
+
+msgid "Вырезано"
+msgstr "Kesildi"
+
+msgid "Вырезать"
+msgstr "Kes"
+
+msgid "Диск"
+msgstr "Sürücü"
+
+msgid "Диск (Mount)"
+msgstr "Yerel disk"
+
+msgid "Диск добавлен"
+msgstr "Sürücü eklendi"
+
+msgid "Диск отключён"
+msgstr "Sürücü ayrıldı"
+
+msgid "Диск подключён"
+msgstr "Sürücü bağlandı"
+
+msgid "Диск с таким именем уже есть."
+msgstr "Bu adda bir sürücü zaten var."
+
+msgid "Для отображения облаков как дисков в «Этот компьютер» требуется драйвер WinFsp.\n\nСкачать и запустить установку WinFsp сейчас?"
+msgstr "Bulutların 'Bu Bilgisayar' içinde sürücü olarak görünmesi için WinFsp sürücüsü gereklidir.\n\nWinFsp yükleyicisi şimdi indirilip çalıştırılsın mı?"
+
+msgid "Доступна новая версия rclone"
+msgstr "Yeni bir rclone sürümü mevcut"
+
+msgid "Доступные сервисы:"
+msgstr "Kullanılabilir servisler:"
+
+msgid "Загрузка..."
+msgstr "Yükleniyor..."
+
+msgid "Заполните обязательные поля"
+msgstr "Zorunlu alanları doldurun"
+
+msgid "Изменён"
+msgstr "Değiştirildi"
+
+msgid "Импорт"
+msgstr "İçe aktar"
+
+msgid "Импорт rclone.conf"
+msgstr "rclone.conf içe aktar"
+
+msgid "Импортировано дисков"
+msgstr "İçe aktarılan sürücüler"
+
+msgid "Имя диска не должно содержать пробелы."
+msgstr "Sürücü adı boşluk içermemelidir."
+
+msgid "Имя диска не должно содержать символы : / \\ * ? \" < > |"
+msgstr "Sürücü adı : / \\ * ? \" < > | karakterlerini içermemelidir"
+
+msgid "Консоль rclone..."
+msgstr "rclone konsolu..."
+
+msgid "Монтирование"
+msgstr "Bağlama"
+
+msgid "Не найден MSI-установщик WinFsp в последнем релизе."
+msgstr "Son sürümde WinFsp MSI yükleyicisi bulunamadı."
+
+msgid "Не удалось добавить диск"
+msgstr "Sürücü eklenemedi"
+
+msgid "Не удалось запустить установщик WinFsp"
+msgstr "WinFsp yükleyicisi başlatılamadı"
+
+msgid "Не удалось обновить rclone"
+msgstr "rclone güncellenemedi"
+
+msgid "Не удалось обновить авторизацию"
+msgstr "Yetkilendirme yenilenemedi"
+
+msgid "Не удалось определить версию rclone."
+msgstr "rclone sürümü belirlenemedi."
+
+msgid "Не удалось подключить диск"
+msgstr "Sürücü bağlanamadı"
+
+msgid "Не удалось подключить диск."
+msgstr "Sürücü bağlanamadı."
+
+msgid "Не удалось получить список сервисов из rclone."
+msgstr "rclone üzerinden servis listesi alınamadı."
+
+msgid "Не удалось проверить доступ к диску после авторизации."
+msgstr "Yetkilendirmeden sonra sürücü erişimi doğrulanamadı."
+
+msgid "Не удалось проверить обновление rclone."
+msgstr "rclone güncellemesi kontrol edilemedi."
+
+msgid "Не удалось прочитать файл"
+msgstr "Dosya okunamadı"
+
+msgid "Не удалось скачать WinFsp"
+msgstr "WinFsp indirilemedi"
+
+msgid "Не удалось скопировать в буфер обмена Windows"
+msgstr "Windows panosuna kopyalanamadı"
+
+msgid "Не удалось создать папку"
+msgstr "Klasör oluşturulamadı"
+
+msgid "Недопустимое имя диска."
+msgstr "Geçersiz sürücü adı."
+
+msgid "Нет подключённых облаков. Откройте Управление аккаунтами."
+msgstr "Bağlı bulut yok. Hesap yönetimini açın."
+
+msgid "Нет свободных букв дисков в системе."
+msgstr "Sistemde boş sürücü harfi yok."
+
+msgid "Новое имя диска:"
+msgstr "Yeni sürücü adı:"
+
+msgid "Обновить"
+msgstr "Yenile"
+
+msgid "Обновить rclone.exe сейчас?"
+msgstr "rclone.exe şimdi güncellensin mi?"
+
+msgid "Обновление rclone"
+msgstr "rclone Güncellemesi"
+
+msgid "Обновление rclone..."
+msgstr "rclone güncelleniyor..."
+
+msgid "Объектов"
+msgstr "Öğe"
+
+msgid "Отключение диска"
+msgstr "Sürücüyü ayır"
+
+msgid "Отключить этот диск?"
+msgstr "Bu sürücü ayrılsın mı?"
+
+msgid "Открыт браузер для авторизации..."
+msgstr "Yetkilendirme için tarayıcı açıldı..."
+
+msgid "Ошибка обновления rclone"
+msgstr "rclone güncelleme hatası"
+
+msgid "Ошибка передачи"
+msgstr "Transfer hatası"
+
+msgid "Ошибка подключения диска"
+msgstr "Sürücü bağlama hatası"
+
+msgid "Ошибка скачивания WinFsp"
+msgstr "WinFsp indirme hatası"
+
+msgid "Ошибка удаления"
+msgstr "Silme hatası"
+
+msgid "Ошибка чтения папки"
+msgstr "Klasör okunamadı"
+
+msgid "Папка пуста"
+msgstr "Klasör boş"
+
+msgid "Переавторизовать"
+msgstr "Yeniden yetkilendir"
+
+msgid "Передача отменена"
+msgstr "Transfer iptal edildi"
+
+msgid "Подключение диска"
+msgstr "Sürücü bağlanıyor"
+
+msgid "Подключить как диск"
+msgstr "Sürücü olarak bağla"
+
+msgid "Подключить как диск..."
+msgstr "Sürücü olarak bağla..."
+
+msgid "Поиск остановлен"
+msgstr "Arama durduruldu"
+
+msgid "Поиск сервиса:"
+msgstr "Servis ara:"
+
+msgid "Поиск установщика WinFsp..."
+msgstr "WinFsp yükleyicisi aranıyor..."
+
+msgid "Проверить обновление rclone"
+msgstr "rclone güncellemesini kontrol et"
+
+msgid "Проверка обновления rclone..."
+msgstr "rclone güncellemesi kontrol ediliyor..."
+
+msgid "Скачивание установщика WinFsp..."
+msgstr "WinFsp yükleyicisi indiriliyor..."
+
+msgid "Скопировано в буфер обмена Windows"
+msgstr "Windows panosuna kopyalandı"
+
+msgid "Сначала выберите или добавьте облако."
+msgstr "Önce bir bulut seçin veya ekleyin."
+
+msgid "Стоп"
+msgstr "Durdur"
+
+msgid "Текущая версия"
+msgstr "Mevcut sürüm"
+
+msgid "Теперь диск доступен в «Этот компьютер»."
+msgstr "Sürücü artık 'Bu Bilgisayar' içinde kullanılabilir."
+
+msgid "Требуется WinFsp"
+msgstr "WinFsp Gerekli"
+
+msgid "Удаление..."
+msgstr "Siliniyor..."
+
+msgid "Удалено"
+msgstr "Silindi"
+
+msgid "Удалить выбранные объекты"
+msgstr "Seçili öğeleri sil"
+
+msgid "Установлена актуальная версия rclone"
+msgstr "rclone güncel"
+
+msgid "Установщик WinFsp запущен. Завершите установку и повторите подключение диска."
+msgstr "WinFsp yükleyicisi başlatıldı. Kurulumu tamamlayın ve bağlamayı tekrar deneyin."
+
+msgid "Этот диск уже подключён."
+msgstr "Bu sürücü zaten bağlı."
+
+msgid "не поддерживается"
+msgstr "desteklenmiyor"
+
+msgid "сейчас подключён как"
+msgstr "şu anda şu harfle bağlı:"
+
+msgid "Cloud Explorer: Копировать публичную ссылку"
+msgstr "Cloud Explorer: Genel bağlantıyı kopyala"
+
+msgid "Авторизация не завершена."
+msgstr "Yetkilendirme tamamlanmadı."
+
+msgid "Авторизация отменена"
+msgstr "Yetkilendirme iptal edildi"
+
+msgid "Выберите букву локального диска для"
+msgstr "Şunun için yerel sürücü harfi seçin:"
+
+msgid "Завершите вход в открывшемся окне браузера..."
+msgstr "Açılan tarayıcı penceresinde oturum açmayı tamamlayın..."
+
+msgid "Заполните логин и пароль."
+msgstr "Kullanıcı adı ve parolayı girin."
+
+msgid "Запускать вместе с Windows"
+msgstr "Windows ile başlat"
+
+msgid "Имя диска (оставьте пустым — подставится сервис и логин):"
+msgstr "Sürücü adı (servis ve kullanıcı adı için boş bırakın):"
+
+msgid "Локальный диск"
+msgstr "Yerel disk"
+
+msgid "Не удалось сохранить данные авторизации."
+msgstr "Yetkilendirme verileri kaydedilemedi."
+
+msgid "Оставьте имя диска пустым, чтобы подставились сервис и логин."
+msgstr "Servis ve kullanıcı adının otomatik kullanılması için sürücü adını boş bırakın."
+
+msgid "Подключить как локальный диск"
+msgstr "Yerel disk olarak bağla"
+
+msgid "Подключить как локальный диск..."
+msgstr "Yerel disk olarak bağla..."
+
+msgid "Светлая"
+msgstr "Açık"
+
+msgid "Системная"
+msgstr "Sistem"
+
+msgid "Тема:"
+msgstr "Tema:"
+
+msgid "Тёмная"
+msgstr "Koyu"
+
+msgid "Язык:"
+msgstr "Dil:"
+
+msgid "Доступна новая версия WinFsp"
+msgstr "Yeni bir WinFsp sürümü mevcut"
+
+msgid "Драйвер WinFsp"
+msgstr "WinFsp Sürücüsü"
+
+msgid "Драйвер WinFsp не установлен."
+msgstr "WinFsp sürücüsü yüklü değil."
+
+msgid "Драйвер WinFsp не установлен.\nОн нужен только для подключения облаков как локальных дисков."
+msgstr "WinFsp sürücüsü yüklü değil.\nYalnızca bulutları yerel sürücü olarak bağlamak için gereklidir."
+
+msgid "Драйвер WinFsp установлен"
+msgstr "WinFsp sürücüsü yüklü"
+
+msgid "Драйвер WinFsp..."
+msgstr "WinFsp Sürücüsü..."
+
+msgid "Не удалось найти запись удаления WinFsp. Удалите WinFsp через «Параметры Windows → Приложения»."
+msgstr "WinFsp kaldırma kaydı bulunamadı. WinFsp'yi Windows Ayarları → Uygulamalar üzerinden kaldırın."
+
+msgid "Обновление WinFsp"
+msgstr "WinFsp Güncellemesi"
+
+msgid "Отключить все смонтированные диски и удалить драйвер WinFsp из Windows?"
+msgstr "Bağlı tüm sürücüleri ayırıp WinFsp sürücüsünü Windows'tan kaldırmak istiyor musunuz?"
+
+msgid "Отключить локальный диск"
+msgstr "Yerel diski ayır"
+
+msgid "Проверить обновление"
+msgstr "Güncellemeyi kontrol et"
+
+msgid "Проверка обновления WinFsp..."
+msgstr "WinFsp güncellemesi kontrol ediliyor..."
+
+msgid "Скачать и запустить обновление сейчас?"
+msgstr "Güncelleme şimdi indirilip çalıştırılsın mı?"
+
+msgid "Удаление WinFsp"
+msgstr "WinFsp Kaldırma"
+
+msgid "Удалить WinFsp"
+msgstr "WinFsp'yi Kaldır"
+
+msgid "Установить WinFsp"
+msgstr "WinFsp'yi Yükle"
+
+msgid "Установлена актуальная версия WinFsp"
+msgstr "WinFsp güncel"
+
+msgid "Проверять обновления rclone и WinFsp при запуске"
+msgstr "Başlangıçta rclone ve WinFsp güncellemelerini kontrol et"
+
+msgid "Драйвер WinFsp (установить / удалить)..."
+msgstr "WinFsp Sürücüsü (yükle / kaldır)..."
+
+msgid "Сворачивать в системный трей"
+msgstr "Sistem tepsisine küçült"
+
+msgid "Свернуть в системный трей"
+msgstr "Sistem tepsisine küçült"
+
+msgid "Свёрнуто в системный трей"
+msgstr "Sistem tepsisine küçültüldü"
+
+msgid "Открыть Cloud Explorer"
+msgstr "Cloud Explorer'ı Aç"
+
+msgid "Основные"
+msgstr "Genel"
+
+msgid "Горячие клавиши"
+msgstr "Kısayol Tuşları"
+
+msgid "Действие"
+msgstr "Eylem"
+
+msgid "Клавиша"
+msgstr "Tuş"
+
+msgid "Изменить..."
+msgstr "Değiştir..."
+
+msgid "Сбросить по умолчанию"
+msgstr "Varsayılanlara sıfırla"
+
+msgid "Назначить клавишу"
+msgstr "Kısayol ata"
+
+msgid "Нажмите нужную комбинацию клавиш:"
+msgstr "İstediğiniz tuş kombinasyonuna basın:"
+
+msgid "Очистить"
+msgstr "Temizle"
+
+msgid "Эта клавиша уже назначена для"
+msgstr "Bu kısayol zaten şuna atanmış:"
+
+msgid "Конфликт клавиш"
+msgstr "Kısayol çakışması"
+
+msgid "Обновить список"
+msgstr "Listeyi yenile"
+
+msgid "Озвучить общий объём"
+msgstr "Toplam alanı seslendir"
+
+msgid "Озвучить занятое место"
+msgstr "Kullanılan alanı seslendir"
+
+msgid "Озвучить свободное место"
+msgstr "Boş alanı seslendir"
+
+msgid "&Справка"
+msgstr "&Yardım"
+
+msgid "Cloud Explorer — программа с открытым интерфейсом для работы с облачными хранилищами.\n\n1. Программа распространяется «как есть» (AS IS), без каких-либо гарантий. Разработчик (Neyman Agayev) не несёт ответственности за сбои облачных сервисов или потерю данных.\n\n2. Для подключения к облакам используется библиотека/утилита rclone (rclone.exe).\n\n3. Данные аккаунтов (токены OAuth и пароли приложений) обрабатываются локально через rclone и сохраняются в зашифрованном файле rclone.dat (защита Windows DPAPI для вашей учётной записи)."
+msgstr "Cloud Explorer, bulut depolama alanlarını yönetmek için erişilebilir bir uygulamadır.\n\n1. Bu yazılım 'OLDUĞU GİBİ' (AS IS), herhangi bir garanti olmaksızın sunulmaktadır. Geliştirici (Neyman Agayev), bulut servisi kesintilerinden veya veri kaybından sorumlu değildir.\n\n2. Bulut bağlantıları rclone kütüphanesi/aracı (rclone.exe) üzerinden sağlanır.\n\n3. Hesap bilgileri (OAuth belirteçleri ve uygulama parolaları) yerel olarak rclone ile işlenir ve şifreli rclone.dat dosyasında (Windows DPAPI korumasıyla) saklanır."
+
+msgid "Автоматически проверять обновления"
+msgstr "Güncellemeleri otomatik kontrol et"
+
+msgid "Вставить"
+msgstr "Yapıştır"
+
+msgid "Доступна новая версия Cloud Explorer"
+msgstr "Yeni bir Cloud Explorer sürümü mevcut"
+
+msgid "Доступный файловый менеджер для облачных хранилищ с поддержкой клавиатуры и экранных дикторов (NVDA)."
+msgstr "Klavye ve ekran okuyucu (NVDA) destekli erişilebilir bulut dosya yöneticisi."
+
+msgid "Используемые библиотеки и компоненты"
+msgstr "Kullanılan kütüphaneler ve bileşenler"
+
+msgid "Лицензионное соглашение"
+msgstr "Lisans Sözleşmesi"
+
+msgid "Не удалось обновить программу"
+msgstr "Uygulama güncellenemedi"
+
+msgid "О программе"
+msgstr "Hakkında"
+
+msgid "О программе..."
+msgstr "Hakkında..."
+
+msgid "Обновление программы"
+msgstr "Uygulama Güncellemesi"
+
+msgid "Озвучить версию программы"
+msgstr "Uygulama sürümünü seslendir"
+
+msgid "Отклонить"
+msgstr "Reddet"
+
+msgid "Принять"
+msgstr "Kabul Et"
+
+msgid "Проверить обновление программы"
+msgstr "Uygulama güncellemesini kontrol et"
+
+msgid "Проверка обновления программы..."
+msgstr "Uygulama güncellemesi kontrol ediliyor..."
+
+msgid "Разработчик"
+msgstr "Geliştirici"
+
+msgid "Скачать и обновить программу сейчас?"
+msgstr "Uygulama şimdi indirilip güncellensin mi?"
+
+msgid "Скачивание обновления программы..."
+msgstr "Uygulama güncellemesi indiriliyor..."
+
+msgid "Установлена актуальная версия программы"
+msgstr "Uygulama güncel"
+
+msgid "версия"
+msgstr "sürüm"
+
+msgid "для подключения локальных дисков"
+msgstr "yerel diskleri bağlamak için"
+
+msgid "Свернуть или показать окно (трей)"
+msgstr "Pencereyi küçült veya göster (tepsi)"
+
+msgid "Окно показано"
+msgstr "Pencere gösterildi"

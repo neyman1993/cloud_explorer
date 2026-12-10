@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Cloud Explorer — help</title></head>
+<body>
+<h1>Cloud Explorer — help</h1>
+<p><strong>Cloud Explorer</strong> is an accessible application for managing cloud storage using rclone. It is designed for keyboard and screen reader users (including NVDA).</p>
+
+<h2>Important information</h2>
+<p>The application uses rclone to connect to cloud services. Access depends on rclone and the cloud provider.</p>
+<p>The configuration is stored encrypted in <strong>rclone.dat</strong> (protected by Windows DPAPI for your user account). A temporary <strong>rclone.tmp</strong> file is created during runtime. Do not share these files.</p>
+<p>On startup, the app checks for <strong>rclone.exe</strong> updates and offers to update automatically. You can also check manually via <strong>File → Check for rclone update</strong>.</p>
+
+<h2>Supported services</h2>
+<p>In <strong>Accounts management → Add</strong>, a searchable list provides all cloud backends supported by rclone (Mail.ru Cloud, Yandex Disk, Google Drive, Mega, OneDrive, Dropbox, pCloud, Box, Proton Drive, WebDAV, SFTP, FTP, S3, and many more). Leave the drive name empty to automatically use the service name and your login.</p>
+
+<h2>Main window</h2>
+<p>Top: cloud selector. Below: current path and object list (Name, Size, Type, Modified). Clicking a column header sorts the list (folders stay on top).</p>
+<p>Enter opens folders/files, Backspace goes up. Multi-selection and Drag &amp; Drop from Windows Explorer are supported.</p>
+
+<h2>Keys</h2>
+<ul>
+<li><strong>Enter</strong> — open folder or file with default app</li>
+<li><strong>Backspace</strong> — go to parent folder</li>
+<li><strong>F5 / Ctrl+R</strong> — refresh current folder</li>
+<li><strong>F1</strong> — help</li>
+<li><strong>F2</strong> — rename</li>
+<li><strong>Delete</strong> — delete selected items</li>
+<li><strong>Alt+Enter</strong> — properties</li>
+<li><strong>Ctrl+F</strong> — search</li>
+<li><strong>Ctrl+C</strong> — copy selected items to Windows clipboard</li>
+<li><strong>Ctrl+X</strong> — cut selected items for moving</li>
+<li><strong>Ctrl+V</strong> — paste cut items or upload from Windows clipboard</li>
+<li><strong>Ctrl+D</strong> — download selected items</li>
+<li><strong>Ctrl+L</strong> — copy public link</li>
+<li><strong>Ctrl+Shift+N</strong> — create folder</li>
+<li><strong>Ctrl+M</strong> — mount/unmount current cloud as a local Windows drive</li>
+<li><strong>Ctrl+1/2/3</strong> — quota info (total/used/free)</li>
+<li><strong>Ctrl+4</strong> — show transfer windows</li>
+</ul>
+
+<h2>Search</h2>
+<p>Open search with Ctrl+F. You can search across all clouds or a specific one, and stop a long search at any time with the <strong>Stop</strong> button.</p>
+
+<h2>Opening, copying and uploading files</h2>
+<p>Files opened with Enter are downloaded to a temporary folder that is automatically cleaned up on exit. You can upload files via menu, Ctrl+V from Windows Explorer, or Drag &amp; Drop.</p>
+
+<h2>Transfers</h2>
+<p>Each transfer opens an independent progress window that can be hidden and restored with Ctrl+4.</p>
+
+<h2>Troubleshooting</h2>
+<ul>
+<li>Check internet connection</li>
+<li>Check for rclone updates via <strong>File → Check for rclone update</strong></li>
+<li>Use <strong>Reauthorize</strong> in <strong>Accounts management</strong></li>
+</ul>
+<h2>Local drive mounting &amp; Settings</h2>
+<p>Use <strong>File → Mount as local drive...</strong> (<strong>Ctrl+M</strong>) or <strong>Mount as local drive</strong> in <strong>Accounts management</strong> to mount a cloud in This PC. Use <strong>File → WinFsp Driver...</strong> to check for WinFsp updates or uninstall the driver. While mounted and running, Windows Explorer's context menu offers <strong>Cloud Explorer: Copy public link</strong> (automatically removed from the registry on unmount/exit). In <strong>File → Settings</strong>, you can configure Language, Theme (System / Light / Dark), and Start with Windows.</p>
+</body></html>

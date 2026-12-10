@@ -1,0 +1,1108 @@
+import wx
+import subprocess
+import threading
+import os
+import json
+import configparser
+import tempfile
+import urllib.request
+import logger
+import accessible_helper
+from settings import (
+    run_rclone,
+    run_rclone_full,
+    RCLONE_EXE,
+    CONF_PATH,
+    save_config_now,
+    get_remote_type,
+    validate_remote_name,
+    build_auto_remote_name,
+    apply_theme,
+    append_remote_to_order,
+    remove_remote_from_order,
+    sync_remote_order_with_existing,
+    save_remote_order,
+    get_remote_order,
+    _,
+)
+
+
+YANDEX_FORCE_AUTH_URL = "https://oauth.yandex.com/authorize?force_confirm=yes"
+GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/auth?prompt=select_account"
+ONEDRIVE_AUTH_URL = "https://login.microsoftonline.com/common/oauth2/v2.0/authorize?prompt=select_account"
+
+POPULAR_PROVIDERS = [
+    "mailru",
+    "yandex",
+    "drive",
+    "mega",
+    "onedrive",
+    "dropbox",
+    "pcloud",
+    "box",
+    "protondrive",
+    "webdav",
+    "sftp",
+    "ftp",
+    "s3",
+    "google photos",
+    "iclouddrive",
+]
+
+SIMPLE_OAUTH_PROVIDERS = {
+    "yandex",
+    "drive",
+    "onedrive",
+    "dropbox",
+    "box",
+    "pcloud",
+    "google photos",
+    "sugarsync",
+    "zoho",
+    "koofr",
+    "putio",
+}
+
+
+def load_rclone_providers():
+    """Загружает список всех провайдеров из rclone config providers."""
+    out, _, code = run_rclone_full(["config", "providers"], timeout=15)
+    if code != 0 or not out:
+        return []
+    try:
+        providers = json.loads(out)
+    except Exception:
+        return []
+
+    popular_rank = {name: idx for idx, name in enumerate(POPULAR_PROVIDERS)}
+    providers.sort(
+        key=lambda p: (
+            0 if p.get("Name", "") in popular_rank else 1,
+            popular_rank.get(p.get("Name", ""), 9999),
+            (p.get("Description") or p.get("Name") or "").lower(),
+        )
+    )
+    return providers
+
+
+def _extract_login_from_userinfo(tmp_conf, section_name, backend_type=""):
+    """Пытается получить email/логин аккаунта из OAuth-токена или rclone после авторизации."""
+    try:
+        cfg = configparser.ConfigParser()
+        cfg.optionxform = str
+        cfg.read(tmp_conf, encoding="utf-8")
+        raw_token = cfg.get(section_name, "token", fallback="").strip()
+        access_token = ""
+        if raw_token:
+            tok = json.loads(raw_token)
+            if isinstance(tok, dict):
+                access_token = (tok.get("access_token") or "").strip()
+
+        if access_token:
+            btype = (backend_type or "").lower()
+            if btype == "yandex":
+                req = urllib.request.Request(
+                    "https://login.yandex.ru/info?format=json",
+                    headers={"Authorization": f"OAuth {access_token}"},
+                )
+                with urllib.request.urlopen(req, timeout=10) as resp:
+                    info = json.loads(resp.read().decode("utf-8"))
+                    for k in ("login", "default_email", "display_name"):
+                        if isinstance(info.get(k), str) and info[k].strip():
+                            return info[k].strip()
+            elif btype in ("drive", "google photos"):
+                req = urllib.request.Request(
+                    "https://www.googleapis.com/oauth2/v2/userinfo",
+                    headers={"Authorization": f"Bearer {access_token}"},
+                )
+                with urllib.request.urlopen(req, timeout=10) as resp:
+                    info = json.loads(resp.read().decode("utf-8"))
+                    for k in ("email", "name"):
+                        if isinstance(info.get(k), str) and info[k].strip():
+                            return info[k].strip()
+            elif btype == "onedrive":
+                req = urllib.request.Request(
+                    "https://graph.microsoft.com/v1.0/me",
+                    headers={"Authorization": f"Bearer {access_token}"},
+                )
+                with urllib.request.urlopen(req, timeout=10) as resp:
+                    info = json.loads(resp.read().decode("utf-8"))
+                    for k in ("userPrincipalName", "mail", "displayName"):
+                        if isinstance(info.get(k), str) and info[k].strip():
+                            return info[k].strip()
+            elif btype == "dropbox":
+                req = urllib.request.Request(
+                    "https://api.dropboxapi.com/2/users/get_current_account",
+                    data=b"null",
+                    headers={
+                        "Authorization": f"Bearer {access_token}",
+                        "Content-Type": "application/json",
+                    },
+                )
+                with urllib.request.urlopen(req, timeout=10) as resp:
+                    info = json.loads(resp.read().decode("utf-8"))
+                    if isinstance(info.get("email"), str) and info["email"].strip():
+                        return info["email"].strip()
+    except Exception:
+        pass
+
+    si = subprocess.STARTUPINFO()
+    si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+    si.wShowWindow = 0
+
+    for subcmd in (["backend", "userinfo", f"{section_name}:"], ["about", f"{section_name}:", "--json"]):
+        try:
+            res = subprocess.run(
+                [RCLONE_EXE, "--config", tmp_conf] + subcmd,
+                startupinfo=si,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="ignore",
+                timeout=15,
+            )
+            if res.returncode == 0 and res.stdout.strip():
+                data = json.loads(res.stdout)
+                if isinstance(data, dict):
+                    for key in ("email", "Email", "login", "Login", "username", "Username", "user", "User", "displayName", "name", "Name"):
+                        val = data.get(key)
+                        if isinstance(val, str) and val.strip():
+                            return val.strip()
+        except Exception:
+            pass
+    return ""
+
+
+class SelectProviderDlg(wx.Dialog):
+    """Обычный список всех облачных сервисов с поиском."""
+
+    def __init__(self, parent, providers):
+        super().__init__(
+            parent,
+            title=_("Выберите облачный сервис"),
+            size=(520, 480),
+            style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
+        )
+        self.all_providers = providers
+        self.filtered_providers = list(providers)
+
+        v = wx.BoxSizer(wx.VERTICAL)
+
+        v.Add(wx.StaticText(self, label=_("Поиск сервиса:")), 0, wx.LEFT | wx.TOP, 10)
+        self.search_ctrl = wx.TextCtrl(self, style=wx.TE_PROCESS_ENTER)
+        v.Add(self.search_ctrl, 0, wx.EXPAND | wx.ALL, 8)
+
+        v.Add(wx.StaticText(self, label=_("Доступные сервисы:")), 0, wx.LEFT, 10)
+        self.listbox = wx.ListBox(self, style=wx.LB_SINGLE)
+        v.Add(self.listbox, 1, wx.EXPAND | wx.ALL, 8)
+
+        btns = wx.BoxSizer(wx.HORIZONTAL)
+        self.btn_ok = wx.Button(self, wx.ID_OK, _("Выбрать"))
+        self.btn_cancel = wx.Button(self, wx.ID_CANCEL, _("Отмена"))
+        btns.Add(self.btn_ok, 0, wx.RIGHT, 8)
+        btns.Add(self.btn_cancel, 0)
+        v.Add(btns, 0, wx.ALIGN_CENTER | wx.BOTTOM, 10)
+
+        self.SetSizer(v)
+
+        self.search_ctrl.Bind(wx.EVT_TEXT, self.on_filter)
+        self.search_ctrl.Bind(wx.EVT_TEXT_ENTER, self.on_confirm)
+        self.listbox.Bind(wx.EVT_LISTBOX_DCLICK, self.on_confirm)
+        self.btn_ok.Bind(wx.EVT_BUTTON, self.on_confirm)
+        self.Bind(wx.EVT_CHAR_HOOK, self.on_char_hook)
+
+        self._populate()
+        apply_theme(self)
+        self.listbox.SetFocus()
+
+    def _format_label(self, p):
+        name = p.get("Name", "")
+        desc = p.get("Description", "") or name
+        return f"{desc} ({name})"
+
+    def _populate(self, query=""):
+        q = query.strip().lower()
+        if q:
+            self.filtered_providers = [
+                p for p in self.all_providers
+                if q in p.get("Name", "").lower() or q in (p.get("Description") or "").lower()
+            ]
+        else:
+            self.filtered_providers = list(self.all_providers)
+
+        self.listbox.Set([self._format_label(p) for p in self.filtered_providers])
+        if self.filtered_providers:
+            self.listbox.SetSelection(0)
+
+    def on_filter(self, e):
+        self._populate(self.search_ctrl.GetValue())
+
+    def on_confirm(self, e):
+        if self.listbox.GetSelection() == wx.NOT_FOUND:
+            if self.filtered_providers:
+                self.listbox.SetSelection(0)
+            else:
+                return
+        self.EndModal(wx.ID_OK)
+
+    def on_char_hook(self, e):
+        if e.GetKeyCode() == wx.WXK_ESCAPE:
+            self.EndModal(wx.ID_CANCEL)
+        else:
+            e.Skip()
+
+    def get_selected_provider(self):
+        sel = self.listbox.GetSelection()
+        if sel == wx.NOT_FOUND or sel >= len(self.filtered_providers):
+            return None
+        return self.filtered_providers[sel]
+
+
+class MegaDlg(wx.Dialog):
+    def __init__(self, parent):
+        super().__init__(parent, title=_("Добавить Mega"), size=(430, 280))
+
+        v = wx.BoxSizer(wx.VERTICAL)
+
+        v.Add(wx.StaticText(self, label=_("Имя диска (оставьте пустым — подставится сервис и логин):")), 0, wx.LEFT | wx.RIGHT | wx.TOP, 10)
+        self.name = wx.TextCtrl(self, value="")
+        v.Add(self.name, 0, wx.EXPAND | wx.ALL, 5)
+
+        v.Add(wx.StaticText(self, label=_("Логин (email):")), 0, wx.LEFT, 10)
+        self.user = wx.TextCtrl(self)
+        v.Add(self.user, 0, wx.EXPAND | wx.ALL, 5)
+
+        v.Add(wx.StaticText(self, label=_("Пароль:")), 0, wx.LEFT, 10)
+        self.password = wx.TextCtrl(self, style=wx.TE_PASSWORD)
+        v.Add(self.password, 0, wx.EXPAND | wx.ALL, 5)
+
+        btns = self.CreateButtonSizer(wx.OK | wx.CANCEL)
+        v.Add(btns, 0, wx.ALIGN_CENTER | wx.ALL, 10)
+
+        self.SetSizer(v)
+
+        ok_btn = self.FindWindowById(wx.ID_OK)
+        cancel_btn = self.FindWindowById(wx.ID_CANCEL)
+        if ok_btn:
+            ok_btn.SetLabel(_("Войти"))
+        if cancel_btn:
+            cancel_btn.SetLabel(_("Отмена"))
+        apply_theme(self)
+
+
+class OAuthNameDlg(wx.Dialog):
+    def __init__(self, parent, backend_label):
+        super().__init__(parent, title=f"{_('Добавить')}: {backend_label}", size=(440, 190))
+
+        v = wx.BoxSizer(wx.VERTICAL)
+
+        v.Add(
+            wx.StaticText(self, label=_("Имя диска (оставьте пустым — подставится сервис и логин):")),
+            0,
+            wx.LEFT | wx.RIGHT | wx.TOP,
+            10,
+        )
+        self.name = wx.TextCtrl(self, value="")
+        v.Add(self.name, 0, wx.EXPAND | wx.ALL, 10)
+
+        btns = self.CreateButtonSizer(wx.OK | wx.CANCEL)
+        v.Add(btns, 0, wx.ALIGN_CENTER | wx.ALL, 10)
+
+        self.SetSizer(v)
+
+        ok_btn = self.FindWindowById(wx.ID_OK)
+        cancel_btn = self.FindWindowById(wx.ID_CANCEL)
+        if ok_btn:
+            ok_btn.SetLabel(_("ОК"))
+        if cancel_btn:
+            cancel_btn.SetLabel(_("Отмена"))
+        apply_theme(self)
+
+
+class OAuthWaitDlg(wx.Dialog):
+    """Окно ожидания завершения авторизации в браузере с кнопкой Отмена."""
+
+    def __init__(self, parent, backend_label, on_cancel_callback):
+        super().__init__(parent, title=backend_label, size=(420, 160), style=wx.DEFAULT_DIALOG_STYLE)
+        self.on_cancel_callback = on_cancel_callback
+        self.cancelled = False
+
+        v = wx.BoxSizer(wx.VERTICAL)
+        v.Add(
+            wx.StaticText(self, label=_("Завершите вход в открывшемся окне браузера...")),
+            0,
+            wx.ALL | wx.ALIGN_CENTER,
+            18,
+        )
+        self.btn_cancel = wx.Button(self, wx.ID_CANCEL, _("Отмена"))
+        v.Add(self.btn_cancel, 0, wx.ALIGN_CENTER | wx.BOTTOM, 14)
+        self.SetSizer(v)
+
+        self.btn_cancel.Bind(wx.EVT_BUTTON, self._on_cancel)
+        self.Bind(wx.EVT_CLOSE, self._on_cancel)
+        apply_theme(self)
+
+    def _on_cancel(self, e):
+        if self.cancelled:
+            return
+        self.cancelled = True
+        if callable(self.on_cancel_callback):
+            self.on_cancel_callback()
+        if self.IsModal():
+            self.EndModal(wx.ID_CANCEL)
+
+
+class GenericProviderDlg(wx.Dialog):
+    """Универсальный диалог настройки любого провайдера rclone."""
+
+    def __init__(self, parent, provider):
+        desc = provider.get("Description") or provider.get("Name", "")
+        super().__init__(
+            parent,
+            title=f"{_('Добавить')}: {desc}",
+            size=(520, 520),
+            style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
+        )
+        self.provider = provider
+        self.field_controls = []
+
+        outer = wx.BoxSizer(wx.VERTICAL)
+        scroll = wx.ScrolledWindow(self, style=wx.VSCROLL)
+        scroll.SetScrollRate(0, 15)
+        v = wx.BoxSizer(wx.VERTICAL)
+
+        v.Add(wx.StaticText(scroll, label=_("Имя диска (оставьте пустым — подставится сервис и логин):")), 0, wx.LEFT | wx.RIGHT | wx.TOP, 8)
+        self.name_ctrl = wx.TextCtrl(scroll, value="")
+        v.Add(self.name_ctrl, 0, wx.EXPAND | wx.ALL, 6)
+
+        options = [
+            opt for opt in (provider.get("Options") or [])
+            if not opt.get("Advanced", False)
+        ]
+
+        for opt in options:
+            opt_name = opt.get("Name", "")
+            if not opt_name:
+                continue
+            help_text = (opt.get("Help") or "").splitlines()[0]
+            required = bool(opt.get("Required", False))
+            is_pwd = bool(opt.get("IsPassword", False))
+            default_val = opt.get("DefaultStr")
+            if default_val is None:
+                default_val = "" if opt.get("Default") is None else str(opt.get("Default"))
+
+            label_str = f"{opt_name}{'*' if required else ''}"
+            if help_text:
+                label_str += f" — {help_text[:90]}"
+            lbl = wx.StaticText(scroll, label=label_str)
+            v.Add(lbl, 0, wx.LEFT | wx.RIGHT | wx.TOP, 8)
+
+            examples = opt.get("Examples") or []
+            if examples and not is_pwd:
+                choices = [str(ex.get("Value", "")) for ex in examples if ex.get("Value") is not None]
+                ctrl = wx.ComboBox(scroll, value=str(default_val), choices=choices, style=wx.CB_DROPDOWN)
+            else:
+                style = wx.TE_PASSWORD if is_pwd else 0
+                ctrl = wx.TextCtrl(scroll, value=str(default_val), style=style)
+
+            v.Add(ctrl, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 6)
+            self.field_controls.append((opt_name, ctrl, required))
+
+        scroll.SetSizer(v)
+        outer.Add(scroll, 1, wx.EXPAND | wx.ALL, 6)
+
+        btns = self.CreateButtonSizer(wx.OK | wx.CANCEL)
+        outer.Add(btns, 0, wx.ALIGN_CENTER | wx.ALL, 10)
+        self.SetSizer(outer)
+
+        ok_btn = self.FindWindowById(wx.ID_OK)
+        cancel_btn = self.FindWindowById(wx.ID_CANCEL)
+        if ok_btn:
+            ok_btn.SetLabel(_("ОК"))
+        if cancel_btn:
+            cancel_btn.SetLabel(_("Отмена"))
+        apply_theme(self)
+
+    def get_values(self):
+        name = self.name_ctrl.GetValue().strip()
+        params = {}
+        missing = []
+        for opt_name, ctrl, required in self.field_controls:
+            val = ctrl.GetValue().strip()
+            if required and not val:
+                missing.append(opt_name)
+            if val != "":
+                params[opt_name] = val
+        return name, params, missing
+
+
+class DiskManager(wx.Dialog):
+    def __init__(self, parent):
+        super().__init__(parent, title=_("Управление аккаунтами"), size=(580, 520), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+
+        p = wx.Panel(self)
+        v = wx.BoxSizer(wx.VERTICAL)
+
+        self.list = wx.ListBox(p, style=wx.LB_SINGLE)
+
+        h1 = wx.BoxSizer(wx.HORIZONTAL)
+        self.btn_add = wx.Button(p, label=_("Добавить"))
+        self.btn_del = wx.Button(p, label=_("Удалить"))
+        self.btn_rename = wx.Button(p, label=_("Переименовать"))
+        self.btn_mount = wx.Button(p, label=_("Подключить как локальный диск"))
+        h1.Add(self.btn_add, 1, wx.ALL, 4)
+        h1.Add(self.btn_rename, 1, wx.ALL, 4)
+        h1.Add(self.btn_del, 1, wx.ALL, 4)
+        h1.Add(self.btn_mount, 1, wx.ALL, 4)
+
+        h2 = wx.BoxSizer(wx.HORIZONTAL)
+        self.btn_up = wx.Button(p, label=_("Поднять вверх"))
+        self.btn_down = wx.Button(p, label=_("Опустить вниз"))
+        self.btn_reauth = wx.Button(p, label=_("Переавторизовать"))
+        h2.Add(self.btn_up, 1, wx.ALL, 4)
+        h2.Add(self.btn_down, 1, wx.ALL, 4)
+        h2.Add(self.btn_reauth, 1, wx.ALL, 4)
+
+        self.btn_close = wx.Button(p, wx.ID_CLOSE, _("Закрыть"))
+
+        v.Add(wx.StaticText(p, label=_("Ваши облака:")), 0, wx.LEFT | wx.TOP, 10)
+        v.Add(self.list, 1, wx.EXPAND | wx.ALL, 10)
+        v.Add(h1, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 6)
+        v.Add(h2, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 6)
+        v.Add(self.btn_close, 0, wx.ALIGN_CENTER | wx.ALL, 10)
+
+        p.SetSizer(v)
+
+        self.btn_add.Bind(wx.EVT_BUTTON, self.on_add_provider)
+        self.btn_del.Bind(wx.EVT_BUTTON, self.on_delete)
+        self.btn_rename.Bind(wx.EVT_BUTTON, self.on_rename)
+        self.btn_mount.Bind(wx.EVT_BUTTON, self.on_mount_toggle)
+        self.btn_up.Bind(wx.EVT_BUTTON, self.on_move_up)
+        self.btn_down.Bind(wx.EVT_BUTTON, self.on_move_down)
+        self.btn_reauth.Bind(wx.EVT_BUTTON, self.on_reconnect)
+        self.btn_close.Bind(wx.EVT_BUTTON, lambda e: self.EndModal(wx.ID_CLOSE))
+        self.list.Bind(wx.EVT_LISTBOX, lambda e: self._update_mount_button_label())
+        self.Bind(wx.EVT_CHAR_HOOK, self.on_char_hook)
+
+        if not os.path.exists(CONF_PATH):
+            try:
+                open(CONF_PATH, "a", encoding="utf-8").close()
+            except Exception:
+                pass
+
+        self._ordered_remotes = []
+        self.refresh()
+        apply_theme(self)
+
+    def on_char_hook(self, e):
+        if e.GetKeyCode() == wx.WXK_ESCAPE:
+            self.EndModal(wx.ID_CLOSE)
+        else:
+            e.Skip()
+
+    def get_existing_remote_names(self):
+        out = run_rclone(["listremotes"])
+        return [x.strip().rstrip(":") for x in out.splitlines() if x.strip()]
+
+    def remote_name_exists(self, name):
+        return name.strip().rstrip(":") in self.get_existing_remote_names()
+
+    def show_short_message(self, title, text, icon=wx.ICON_INFORMATION):
+        wx.MessageBox(text, title, wx.OK | icon)
+
+    def _get_selected_remote_name(self):
+        sel = self.list.GetSelection()
+        if sel == wx.NOT_FOUND or sel >= len(self._ordered_remotes):
+            return None
+        return self._ordered_remotes[sel]
+
+    def _mounted_map(self):
+        parent = self.GetParent()
+        if parent and hasattr(parent, "mount_manager"):
+            return parent.mount_manager.get_mounted_map()
+        return {}
+
+    def _format_list_items(self):
+        mounted = self._mounted_map()
+        labels = []
+        for name in self._ordered_remotes:
+            ltr = mounted.get(name)
+            if ltr:
+                labels.append(f"{name}: [{_('Локальный диск')} {ltr}:]")
+            else:
+                labels.append(f"{name}:")
+        return labels
+
+    def refresh(self):
+        out = run_rclone(["listremotes"])
+        rems = [l.strip() for l in out.splitlines() if l.strip()]
+        ordered = sync_remote_order_with_existing(rems)
+        self._ordered_remotes = [x.rstrip(":") for x in ordered]
+
+        self.list.Set([])
+        if self._ordered_remotes:
+            self.list.Set(self._format_list_items())
+            self.list.SetSelection(0)
+        self._update_mount_button_label()
+        self.Layout()
+
+    def _update_mount_button_label(self):
+        name = self._get_selected_remote_name()
+        mounted = self._mounted_map()
+        if name and name in mounted:
+            self.btn_mount.SetLabel(_("Отключить локальный диск"))
+        else:
+            self.btn_mount.SetLabel(_("Подключить как локальный диск"))
+
+    def save_current_list_order(self):
+        save_remote_order(self._ordered_remotes)
+
+    def on_mount_toggle(self, e):
+        remote_name = self._get_selected_remote_name()
+        if not remote_name:
+            return
+        parent = self.GetParent()
+        if parent and hasattr(parent, "mount_or_unmount_remote"):
+            parent.mount_or_unmount_remote(remote_name, parent_win=self, on_change=self.refresh)
+
+    def on_move_up(self, e):
+        sel = self.list.GetSelection()
+        if sel in (wx.NOT_FOUND, 0):
+            return
+
+        self._ordered_remotes[sel - 1], self._ordered_remotes[sel] = (
+            self._ordered_remotes[sel],
+            self._ordered_remotes[sel - 1],
+        )
+        self.list.Set(self._format_list_items())
+        self.list.SetSelection(sel - 1)
+        self.save_current_list_order()
+
+        if self.GetParent():
+            self.GetParent().refresh_remotes()
+
+    def on_move_down(self, e):
+        sel = self.list.GetSelection()
+        count = len(self._ordered_remotes)
+        if sel == wx.NOT_FOUND or sel >= count - 1:
+            return
+
+        self._ordered_remotes[sel + 1], self._ordered_remotes[sel] = (
+            self._ordered_remotes[sel],
+            self._ordered_remotes[sel + 1],
+        )
+        self.list.Set(self._format_list_items())
+        self.list.SetSelection(sel + 1)
+        self.save_current_list_order()
+
+        if self.GetParent():
+            self.GetParent().refresh_remotes()
+
+    def on_rename(self, e):
+        old_name = self._get_selected_remote_name()
+        if not old_name:
+            return
+
+        d = wx.TextEntryDialog(self, _("Новое имя диска:"), _("Переименовать"), old_name)
+        apply_theme(d)
+        if d.ShowModal() == wx.ID_OK:
+            new_name = d.GetValue().strip()
+            d.Destroy()
+            if not new_name or new_name == old_name:
+                return
+            ok, err = validate_remote_name(new_name)
+            if not ok:
+                self.show_short_message(_("Ошибка"), err, wx.ICON_WARNING)
+                return
+            if self.remote_name_exists(new_name):
+                self.show_short_message(_("Ошибка"), _("Диск с таким именем уже есть."), wx.ICON_WARNING)
+                return
+
+            cfg = configparser.ConfigParser()
+            cfg.optionxform = str
+            cfg.read(CONF_PATH, encoding="utf-8")
+            if cfg.has_section(old_name):
+                items = cfg.items(old_name)
+                cfg.add_section(new_name)
+                for k, v in items:
+                    cfg.set(new_name, k, v)
+                cfg.remove_section(old_name)
+                with open(CONF_PATH, "w", encoding="utf-8") as f:
+                    cfg.write(f)
+                order = [new_name if x == old_name else x for x in get_remote_order()]
+                save_remote_order(order)
+                save_config_now()
+                self.refresh()
+                if self.GetParent():
+                    self.GetParent().refresh_remotes()
+        else:
+            d.Destroy()
+
+    def on_delete(self, e):
+        remote_name = self._get_selected_remote_name()
+        if not remote_name:
+            return
+        if wx.MessageBox(f"{_('Удалить диск')} '{remote_name}'?", _("Удаление"), wx.YES_NO) == wx.YES:
+            parent = self.GetParent()
+            if parent and hasattr(parent, "mount_manager"):
+                parent.mount_manager.unmount_remote(remote_name)
+            run_rclone(["config", "delete", remote_name])
+            remove_remote_from_order(remote_name)
+            save_config_now()
+            self.refresh()
+            if parent:
+                parent.refresh_remotes()
+
+    def on_reconnect(self, e):
+        remote_name = self._get_selected_remote_name()
+        if not remote_name:
+            return
+        rtype = get_remote_type(remote_name)
+        if rtype in SIMPLE_OAUTH_PROVIDERS:
+            self.run_oauth_isolated(remote_name, rtype, rtype, overwrite=True)
+            return
+
+        accessible_helper.speak(_("Открыт браузер для авторизации..."))
+
+        def worker():
+            si = subprocess.STARTUPINFO()
+            si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+            si.wShowWindow = 0
+            try:
+                res = subprocess.run(
+                    [RCLONE_EXE, "--config", CONF_PATH, "config", "reconnect", f"{remote_name}:"],
+                    startupinfo=si,
+                    input="y\ny\ny\n",
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="ignore",
+                    timeout=180,
+                )
+                code = res.returncode
+                stdout, stderr = res.stdout.strip(), res.stderr.strip()
+            except Exception as ex:
+                code, stdout, stderr = -1, "", str(ex)
+
+            save_config_now()
+            if code == 0:
+                wx.CallAfter(self.show_short_message, _("Готово"), f"{_('Авторизация обновлена')}: {remote_name}")
+            else:
+                wx.CallAfter(
+                    self.show_short_message,
+                    _("Ошибка"),
+                    f"{_('Не удалось обновить авторизацию')}:\n{stderr or stdout}",
+                    wx.ICON_ERROR,
+                )
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def on_add_provider(self, e):
+        providers = load_rclone_providers()
+        if not providers:
+            self.show_short_message(_("Ошибка"), _("Не удалось получить список сервисов из rclone."), wx.ICON_ERROR)
+            return
+
+        dlg = SelectProviderDlg(self, providers)
+        if dlg.ShowModal() != wx.ID_OK:
+            dlg.Destroy()
+            return
+
+        provider = dlg.get_selected_provider()
+        dlg.Destroy()
+        if not provider:
+            return
+
+        name = provider.get("Name", "")
+        desc = provider.get("Description") or name
+
+        if name == "mailru":
+            self.add_mailru(None)
+        elif name == "mega":
+            self.add_mega(None)
+        elif name in SIMPLE_OAUTH_PROVIDERS:
+            self.add_oauth(name, desc)
+        else:
+            self.add_generic_provider(provider)
+
+    def add_generic_provider(self, provider):
+        d = GenericProviderDlg(self, provider)
+        backend_type = provider.get("Name", "")
+        accessible_helper.speak(_("Оставьте имя диска пустым, чтобы подставились сервис и логин."))
+
+        while True:
+            if d.ShowModal() != wx.ID_OK:
+                d.Destroy()
+                return
+
+            name, params, missing = d.get_values()
+            if not name:
+                login_hint = params.get("user") or params.get("username") or ""
+                name = build_auto_remote_name(backend_type, login_hint, self.get_existing_remote_names())
+            else:
+                ok, err = validate_remote_name(name)
+                if not ok:
+                    self.show_short_message(_("Ошибка"), err, wx.ICON_WARNING)
+                    continue
+
+            if self.remote_name_exists(name):
+                self.show_short_message(
+                    _("Ошибка"),
+                    _("Диск с таким именем уже есть.\nИзмените имя или нажмите Отмена."),
+                    wx.ICON_WARNING,
+                )
+                continue
+
+            if missing:
+                self.show_short_message(
+                    _("Ошибка"),
+                    f"{_('Заполните обязательные поля')}: {', '.join(missing)}",
+                    wx.ICON_WARNING,
+                )
+                continue
+
+            cmd = ["config", "create", name, backend_type]
+            for k, v in params.items():
+                cmd += [k, v]
+
+            stdout, stderr, code = run_rclone_full(cmd, timeout=120)
+            if code != 0:
+                self.show_short_message(
+                    _("Ошибка"),
+                    f"{_('Не удалось добавить диск')}:\n{stderr or stdout}",
+                    wx.ICON_ERROR,
+                )
+                continue
+
+            append_remote_to_order(name)
+            save_config_now()
+            accessible_helper.speak(f"{_('Диск добавлен')}: {name}")
+            self.refresh()
+            if self.GetParent():
+                self.GetParent().refresh_remotes()
+            d.Destroy()
+            return
+
+    def add_mailru(self, e):
+        from dialogs import MailruDlg
+
+        d = MailruDlg(self)
+        ok_btn = d.FindWindowById(wx.ID_OK)
+        cancel_btn = d.FindWindowById(wx.ID_CANCEL)
+        if ok_btn:
+            ok_btn.SetLabel(_("ОК"))
+        if cancel_btn:
+            cancel_btn.SetLabel(_("Отмена"))
+
+        accessible_helper.speak(_("Оставьте имя диска пустым, чтобы подставились сервис и логин."))
+
+        while True:
+            result = d.ShowModal()
+            if result != wx.ID_OK:
+                d.Destroy()
+                return
+
+            name = d.n.GetValue().strip()
+            user = d.e.GetValue().strip()
+            password = d.p.GetValue()
+
+            if not user or not password:
+                self.show_short_message(_("Mail.ru"), _("Заполните логин и пароль."), wx.ICON_WARNING)
+                continue
+
+            if not name:
+                name = build_auto_remote_name("mailru", user, self.get_existing_remote_names())
+            else:
+                ok, err = validate_remote_name(name)
+                if not ok:
+                    self.show_short_message(_("Mail.ru"), err, wx.ICON_WARNING)
+                    continue
+
+            if self.remote_name_exists(name):
+                self.show_short_message(
+                    _("Ошибка"),
+                    _("Диск с таким именем уже есть.\nИзмените имя или нажмите Отмена."),
+                    wx.ICON_WARNING
+                )
+                continue
+
+            try:
+                stdout, stderr, code = run_rclone_full([
+                    "config", "create",
+                    name,
+                    "mailru",
+                    "user", user,
+                    "pass", password
+                ])
+                if code != 0:
+                    raise RuntimeError(stderr or stdout or "rclone error")
+
+                append_remote_to_order(name)
+                save_config_now()
+                accessible_helper.speak(f"{_('Диск добавлен')}: {name}")
+                self.refresh()
+                if self.GetParent():
+                    self.GetParent().refresh_remotes()
+                d.Destroy()
+                return
+            except Exception as ex:
+                self.show_short_message(_("Ошибка"), f"{_('Не удалось добавить Mail.ru')}:\n{ex}", wx.ICON_ERROR)
+                d.Destroy()
+                return
+
+    def add_mega(self, e):
+        d = MegaDlg(self)
+        accessible_helper.speak(_("Оставьте имя диска пустым, чтобы подставились сервис и логин."))
+
+        while True:
+            result = d.ShowModal()
+            if result != wx.ID_OK:
+                d.Destroy()
+                return
+
+            name = d.name.GetValue().strip()
+            user = d.user.GetValue().strip()
+            password = d.password.GetValue()
+
+            if not user or not password:
+                self.show_short_message(_("Mega"), _("Заполните логин и пароль."), wx.ICON_WARNING)
+                continue
+
+            if not name:
+                name = build_auto_remote_name("mega", user, self.get_existing_remote_names())
+            else:
+                ok, err = validate_remote_name(name)
+                if not ok:
+                    self.show_short_message(_("Mega"), err, wx.ICON_WARNING)
+                    continue
+
+            if self.remote_name_exists(name):
+                self.show_short_message(
+                    _("Ошибка"),
+                    _("Диск с таким именем уже есть.\nИзмените имя или нажмите Отмена."),
+                    wx.ICON_WARNING
+                )
+                continue
+
+            try:
+                logger.log(f"UI: Creating Mega remote: {name}")
+
+                stdout, stderr, code = run_rclone_full([
+                    "config", "create",
+                    name,
+                    "mega",
+                    "user", user,
+                    "pass", password
+                ])
+                if code != 0:
+                    raise RuntimeError(stderr or stdout or "rclone error")
+
+                _, check_err, check_code = run_rclone_full(["lsd", f"{name}:", "--max-depth", "1"])
+                if check_code != 0:
+                    raise RuntimeError(check_err or "validation failed")
+
+                append_remote_to_order(name)
+                save_config_now()
+                accessible_helper.speak(f"{_('Диск добавлен')}: {name}")
+                self.refresh()
+                if self.GetParent():
+                    self.GetParent().refresh_remotes()
+
+                self.show_short_message(_("Mega"), _("Mega успешно добавлен."))
+                d.Destroy()
+                return
+
+            except Exception as ex:
+                try:
+                    run_rclone(["config", "delete", name])
+                    remove_remote_from_order(name)
+                except Exception:
+                    pass
+
+                self.show_short_message(
+                    _("Mega"),
+                    _("Не удалось войти в Mega.\nПроверьте логин и пароль."),
+                    wx.ICON_ERROR
+                )
+                logger.log(f"UI: Mega auth failed: {ex}")
+                d.Destroy()
+                return
+
+    def add_oauth(self, backend_type, backend_label):
+        d = OAuthNameDlg(self, backend_label)
+        accessible_helper.speak(_("Оставьте имя диска пустым, чтобы подставились сервис и логин."))
+
+        while True:
+            result = d.ShowModal()
+            if result != wx.ID_OK:
+                d.Destroy()
+                return
+
+            user_name = d.name.GetValue().strip()
+            if user_name:
+                ok, err = validate_remote_name(user_name)
+                if not ok:
+                    self.show_short_message(_("Добавить"), err, wx.ICON_WARNING)
+                    continue
+
+                if self.remote_name_exists(user_name):
+                    self.show_short_message(
+                        _("Ошибка"),
+                        _("Диск с таким именем уже есть.\nИзмените имя или нажмите Отмена."),
+                        wx.ICON_WARNING
+                    )
+                    continue
+
+            d.Destroy()
+            self.run_oauth_isolated(user_name, backend_type, backend_label)
+            return
+
+    def build_oauth_command(self, tmp_conf, tmp_section, backend_type):
+        cmd = [RCLONE_EXE, "--config", tmp_conf, "config", "create", tmp_section, backend_type]
+
+        if backend_type == "yandex":
+            cmd += ["auth_url", YANDEX_FORCE_AUTH_URL]
+        elif backend_type == "drive":
+            cmd += ["auth_url", GOOGLE_AUTH_URL]
+        elif backend_type == "onedrive":
+            cmd += ["auth_url", ONEDRIVE_AUTH_URL]
+
+        return cmd
+
+    def run_oauth_isolated(self, user_name, backend_type, backend_label, overwrite=False):
+        fd, tmp_conf = tempfile.mkstemp(prefix="ce_oauth_", suffix=".conf")
+        os.close(fd)
+        tmp_section = "_oauth_tmp"
+
+        state = {"proc": None, "cancelled": False}
+
+        def cancel_proc():
+            state["cancelled"] = True
+            proc = state.get("proc")
+            if proc and proc.poll() is None:
+                try:
+                    proc.terminate()
+                except Exception:
+                    pass
+                try:
+                    si = subprocess.STARTUPINFO()
+                    si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+                    si.wShowWindow = 0
+                    subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], startupinfo=si)
+                except Exception:
+                    pass
+
+        wait_dlg = OAuthWaitDlg(self, backend_label, cancel_proc)
+        accessible_helper.speak(_("Открыт браузер для авторизации..."))
+        outcome = {"ok": False, "err": "", "name": user_name}
+
+        def worker():
+            cmd = self.build_oauth_command(tmp_conf, tmp_section, backend_type)
+            si = subprocess.STARTUPINFO()
+            si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+            si.wShowWindow = 0
+
+            logger.log(f"UI: Launching isolated OAuth: {' '.join(cmd)}")
+            ok = False
+            err_msg = ""
+            final_name = user_name
+
+            try:
+                proc = subprocess.Popen(
+                    cmd,
+                    startupinfo=si,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    text=True,
+                    encoding="utf-8",
+                    errors="ignore",
+                )
+                state["proc"] = proc
+                _, stderr = proc.communicate()
+
+                if state["cancelled"]:
+                    err_msg = ""
+                elif proc.returncode != 0:
+                    err_msg = (stderr or _("Авторизация не завершена.")).strip()
+                else:
+                    # Проверяем доступ на временном конфиге
+                    val_res = subprocess.run(
+                        [RCLONE_EXE, "--config", tmp_conf, "lsd", f"{tmp_section}:", "--max-depth", "1"],
+                        startupinfo=si,
+                        capture_output=True,
+                        text=True,
+                        encoding="utf-8",
+                        errors="ignore",
+                        timeout=25,
+                    )
+                    if val_res.returncode != 0:
+                        err_msg = (val_res.stderr or _("Не удалось проверить доступ к диску после авторизации.")).strip()
+                    else:
+                        if not final_name:
+                            login = _extract_login_from_userinfo(tmp_conf, tmp_section, backend_type)
+                            final_name = build_auto_remote_name(backend_type, login, self.get_existing_remote_names())
+
+                        # Переносим готовую секцию из временного конфига в основной CONF_PATH
+                        tmp_cfg = configparser.ConfigParser()
+                        tmp_cfg.optionxform = str
+                        tmp_cfg.read(tmp_conf, encoding="utf-8")
+
+                        main_cfg = configparser.ConfigParser()
+                        main_cfg.optionxform = str
+                        main_cfg.read(CONF_PATH, encoding="utf-8")
+
+                        if tmp_cfg.has_section(tmp_section):
+                            if main_cfg.has_section(final_name):
+                                main_cfg.remove_section(final_name)
+                            main_cfg.add_section(final_name)
+                            for k, v in tmp_cfg.items(tmp_section):
+                                main_cfg.set(final_name, k, v)
+                            with open(CONF_PATH, "w", encoding="utf-8") as f:
+                                main_cfg.write(f)
+                            append_remote_to_order(final_name)
+                            save_config_now()
+                            ok = True
+                        else:
+                            err_msg = _("Не удалось сохранить данные авторизации.")
+            except Exception as ex:
+                if not state["cancelled"]:
+                    err_msg = str(ex)
+            finally:
+                try:
+                    if os.path.exists(tmp_conf):
+                        os.remove(tmp_conf)
+                except Exception:
+                    pass
+
+            def finish():
+                outcome["ok"] = ok
+                outcome["err"] = err_msg
+                outcome["name"] = final_name
+                if wait_dlg and not wait_dlg.IsBeingDeleted() and wait_dlg.IsModal():
+                    wait_dlg.EndModal(wx.ID_OK if ok else wx.ID_CANCEL)
+
+            wx.CallAfter(finish)
+
+        threading.Thread(target=worker, daemon=True).start()
+        modal_res = wait_dlg.ShowModal()
+        wait_dlg.Destroy()
+
+        if state["cancelled"]:
+            accessible_helper.speak(_("Авторизация отменена"))
+        elif modal_res == wx.ID_OK:
+            added_name = outcome.get("name") or ""
+            self.refresh()
+            if added_name:
+                for i, rname in enumerate(self._ordered_remotes):
+                    if rname == added_name:
+                        self.list.SetSelection(i)
+                        break
+                self._update_mount_button_label()
+            if self.GetParent():
+                self.GetParent().refresh_remotes()
+            msg = f"{_('Авторизация обновлена')}: {added_name}" if overwrite else f"{_('Диск добавлен')}: {added_name}"
+            accessible_helper.speak(msg)
+            if overwrite:
+                self.show_short_message(_("Готово"), msg)
+        else:
+            self.show_short_message(_("Ошибка"), outcome.get("err") or _("Авторизация не завершена."), wx.ICON_ERROR)

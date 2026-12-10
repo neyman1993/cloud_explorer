@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+build/
+dist/
+*.spec
+rclone.dat
+rclone.tmp
+debug.log
+debug.log.1
+installed.flag
