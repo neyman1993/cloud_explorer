@@ -145,21 +145,33 @@ def handle_cli_link(target_path):
         from settings import decrypt_config
         decrypt_config()
         stdout, stderr, code = run_rclone_full(["link", remote_target], timeout=30)
-        link = stdout.strip()
+        link = ""
+        for line in (stdout or "").splitlines():
+            s = line.strip()
+            if s.startswith(("http://", "https://")):
+                link = s
+                break
+
+        app = wx.App(False)
         if code == 0 and link:
-            app = wx.App(False)
+            copied = False
             if wx.TheClipboard.Open():
                 try:
                     wx.TheClipboard.SetData(wx.TextDataObject(link))
                     wx.TheClipboard.Flush()
+                    copied = True
                 finally:
                     wx.TheClipboard.Close()
-            accessible_helper.speak(_("Ссылка скопирована в буфер обмена"))
+            if copied:
+                accessible_helper.speak(_("Ссылка скопирована в буфер обмена"))
+            else:
+                wx.MessageBox(f"{_('Ссылка получена, но не удалось скопировать в буфер')}\n\n{link}", _("Ошибка"), wx.OK | wx.ICON_WARNING)
             time.sleep(0.5)
-            app.Destroy()
         else:
+            detail = (stderr or stdout or _("не поддерживается")).strip()
             accessible_helper.speak(_("Не удалось получить публичную ссылку"))
-            time.sleep(0.5)
+            wx.MessageBox(f"{_('Не удалось получить публичную ссылку')}:\n{detail}", _("Ошибка"), wx.OK | wx.ICON_ERROR)
+        app.Destroy()
     except Exception as ex:
         logger.log(f"CLI link error: {ex}")
 

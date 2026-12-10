@@ -18,7 +18,7 @@ import wx
 from cryptography.fernet import Fernet
 
 APP_VERSION = "1.0.0"
-GITHUB_REPO = "neyman93/cloud_explorer"
+GITHUB_REPO = "neyman1993/cloud_explorer"
 
 
 def _app_dir():

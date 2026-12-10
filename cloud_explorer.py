@@ -1321,16 +1321,31 @@ class MainApp(wx.Frame):
         if not item:
             return
         stdout, stderr, code = run_rclone_full(["link", self.item_remote_path(item)])
-        link = stdout.strip()
+        link = ""
+        for line in (stdout or "").splitlines():
+            s = line.strip()
+            if s.startswith(("http://", "https://")):
+                link = s
+                break
+
         if code != 0 or not link:
-            msg = f"{_('Не удалось получить публичную ссылку')}: {stderr or _('не поддерживается')}"
-            self.SetStatusText(msg)
+            detail = (stderr or stdout or _("не поддерживается")).strip()
+            msg = f"{_('Не удалось получить публичную ссылку')}:\n{detail}"
+            self.SetStatusText(f"{_('Не удалось получить публичную ссылку')}: {detail}")
             accessible_helper.speak(_("Не удалось получить публичную ссылку"))
+            wx.MessageBox(msg, _("Ошибка"), wx.OK | wx.ICON_ERROR, parent=self)
             return
+
         copied = self.copy_to_clipboard(link)
-        msg = _("Ссылка скопирована в буфер обмена") if copied else _("Ссылка получена, но не удалось скопировать в буфер")
-        self.SetStatusText(msg)
-        accessible_helper.speak(msg)
+        if copied:
+            msg = _("Ссылка скопирована в буфер обмена")
+            self.SetStatusText(msg)
+            accessible_helper.speak(msg)
+        else:
+            msg = _("Ссылка получена, но не удалось скопировать в буфер")
+            self.SetStatusText(msg)
+            accessible_helper.speak(msg)
+            wx.MessageBox(f"{msg}\n\n{link}", _("Ошибка"), wx.OK | wx.ICON_WARNING, parent=self)
 
     def do_download_items(self, items):
         if not items:
