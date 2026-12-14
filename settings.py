@@ -292,11 +292,89 @@ def cleanup_rclone_old():
         pass
 
 
+def _is_dir_writable(dir_path):
+    try:
+        test_file = os.path.join(dir_path, f".ce_write_test_{os.getpid()}")
+        with open(test_file, "w", encoding="utf-8") as f:
+            f.write("1")
+        os.remove(test_file)
+        return True
+    except Exception:
+        return False
+
+
+def _run_elevated_shell(exe_path, params, timeout_ms=180000):
+    """Запускает процесс с правами администратора (UAC) и ждёт завершения."""
+    class _SHELLEXECUTEINFOW(ctypes.Structure):
+        _fields_ = [
+            ("cbSize", wintypes.DWORD),
+            ("fMask", ctypes.c_ulong),
+            ("hwnd", wintypes.HWND),
+            ("lpVerb", wintypes.LPCWSTR),
+            ("lpFile", wintypes.LPCWSTR),
+            ("lpParameters", wintypes.LPCWSTR),
+            ("lpDirectory", wintypes.LPCWSTR),
+            ("nShow", ctypes.c_int),
+            ("hInstApp", wintypes.HINSTANCE),
+            ("lpIDList", ctypes.c_void_p),
+            ("lpClass", wintypes.LPCWSTR),
+            ("hkeyClass", wintypes.HKEY),
+            ("dwHotKey", wintypes.DWORD),
+            ("hIconOrMonitor", wintypes.HANDLE),
+            ("hProcess", wintypes.HANDLE),
+        ]
+
+    SEE_MASK_NOCLOSEPROCESS = 0x00000040
+    SW_HIDE = 0
+    sei = _SHELLEXECUTEINFOW()
+    sei.cbSize = ctypes.sizeof(sei)
+    sei.fMask = SEE_MASK_NOCLOSEPROCESS
+    sei.lpVerb = "runas"
+    sei.lpFile = exe_path
+    sei.lpParameters = params
+    sei.nShow = SW_HIDE
+
+    if not ctypes.windll.shell32.ShellExecuteExW(ctypes.byref(sei)):
+        raise OSError("UAC cancelled or ShellExecuteExW failed")
+
+    hproc = sei.hProcess
+    if not hproc:
+        return -1
+    try:
+        ctypes.windll.kernel32.WaitForSingleObject(hproc, timeout_ms)
+        exit_code = wintypes.DWORD()
+        ctypes.windll.kernel32.GetExitCodeProcess(hproc, ctypes.byref(exit_code))
+        return int(exit_code.value)
+    finally:
+        ctypes.windll.kernel32.CloseHandle(hproc)
+
+
 def run_rclone_selfupdate():
-    """Запускает `rclone selfupdate` для обновления rclone.exe и удаляет rclone.old.exe."""
-    stdout, stderr, code = run_rclone_full(["selfupdate"], timeout=180)
-    cleanup_rclone_old()
-    return code == 0, stdout, stderr
+    """Запускает `rclone selfupdate` (при необходимости с UAC) и удаляет rclone.old.exe."""
+    rclone_dir = os.path.dirname(RCLONE_EXE)
+    if _is_dir_writable(rclone_dir):
+        stdout, stderr, code = run_rclone_full(["selfupdate"], timeout=180)
+        cleanup_rclone_old()
+        return code == 0, stdout, stderr
+
+    log_path = os.path.join(tempfile.gettempdir(), "ce_rclone_selfupdate.log")
+    old_exe = os.path.join(rclone_dir, "rclone.old.exe")
+    try:
+        if os.path.exists(log_path):
+            os.remove(log_path)
+    except Exception:
+        pass
+
+    cmd_str = f'/c ""{RCLONE_EXE}" selfupdate --log-file "{log_path}" --log-level NOTICE && del /f /q "{old_exe}" 2>nul"'
+    try:
+        code = _run_elevated_shell("cmd.exe", cmd_str)
+        log_txt = ""
+        if os.path.exists(log_path):
+            with open(log_path, "r", encoding="utf-8", errors="ignore") as f:
+                log_txt = f.read().strip()
+        return code == 0, log_txt, "" if code == 0 else (log_txt or _("Не удалось обновить rclone"))
+    except Exception as ex:
+        return False, "", str(ex)
 
 
 def get_rclone_version():
