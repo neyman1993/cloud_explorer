@@ -918,3 +918,15 @@ msgstr "Minimize or restore window (tray)"
 
 msgid "Окно показано"
 msgstr "Window restored"
+
+msgid "Что нового:"
+msgstr "What's new:"
+
+msgid "Обновить сейчас"
+msgstr "Update now"
+
+msgid "Позже"
+msgstr "Later"
+
+msgid "Улучшения стабильности и исправления ошибок."
+msgstr "Stability improvements and bug fixes."

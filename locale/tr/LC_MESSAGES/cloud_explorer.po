@@ -910,3 +910,15 @@ msgstr "Pencereyi küçült veya göster (tepsi)"
 
 msgid "Окно показано"
 msgstr "Pencere gösterildi"
+
+msgid "Что нового:"
+msgstr "Yenilikler:"
+
+msgid "Обновить сейчас"
+msgstr "Şimdi güncelle"
+
+msgid "Позже"
+msgstr "Sonra"
+
+msgid "Улучшения стабильности и исправления ошибок."
+msgstr "Kararlılık iyileştirmeleri ve hata düzeltmeleri."

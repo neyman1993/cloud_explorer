@@ -499,6 +499,36 @@ class AboutDlg(wx.Dialog):
         apply_theme(self)
 
 
+class AppUpdateDlg(wx.Dialog):
+    def __init__(self, parent, current_ver, latest_ver, notes):
+        super().__init__(parent, title=_("Обновление программы"), size=(520, 360), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        v = wx.BoxSizer(wx.VERTICAL)
+
+        header = (
+            f"{_('Доступна новая версия Cloud Explorer')}: {latest_ver}\n"
+            f"{_('Текущая версия')}: {current_ver}"
+        )
+        v.Add(wx.StaticText(self, label=header), 0, wx.ALL, 12)
+
+        v.Add(wx.StaticText(self, label=_("Что нового:")), 0, wx.LEFT | wx.RIGHT, 12)
+        notes_ctrl = wx.TextCtrl(
+            self,
+            value=notes or _("Улучшения стабильности и исправления ошибок."),
+            style=wx.TE_MULTILINE | wx.TE_READONLY,
+        )
+        v.Add(notes_ctrl, 1, wx.EXPAND | wx.ALL, 12)
+
+        h = wx.BoxSizer(wx.HORIZONTAL)
+        btn_update = wx.Button(self, wx.ID_OK, _("Обновить сейчас"))
+        btn_later = wx.Button(self, wx.ID_CANCEL, _("Позже"))
+        h.Add(btn_update, 1, wx.ALL, 5)
+        h.Add(btn_later, 1, wx.ALL, 5)
+        v.Add(h, 0, wx.ALIGN_CENTER | wx.BOTTOM, 10)
+
+        self.SetSizer(v)
+        apply_theme(self)
+
+
 class CloudExplorerTrayIcon(wx.adv.TaskBarIcon):
     def __init__(self, frame):
         super().__init__()
@@ -1778,12 +1808,10 @@ class MainApp(wx.Frame):
         if not res.get("asset_url"):
             return
 
-        prompt = (
-            f"{_('Доступна новая версия Cloud Explorer')}: {res.get('latest')}\n"
-            f"{_('Текущая версия')}: {res.get('current')}\n\n"
-            f"{_('Скачать и обновить программу сейчас?')}"
-        )
-        if wx.MessageBox(prompt, _("Обновление программы"), wx.YES_NO | wx.ICON_QUESTION, parent=self) != wx.YES:
+        dlg = AppUpdateDlg(self, res.get("current", ""), res.get("latest", ""), res.get("notes", ""))
+        choice = dlg.ShowModal()
+        dlg.Destroy()
+        if choice != wx.ID_OK:
             return
 
         self.SetStatusText(_("Скачивание обновления программы..."))

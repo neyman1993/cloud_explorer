@@ -307,6 +307,17 @@ def get_rclone_version():
     return ""
 
 
+def extract_localized_notes(body, lang=None):
+    if not body:
+        return ""
+    lang = (lang or get_current_language() or "en").lower()
+    pattern = re.compile(r"\[lang:([a-z]{2})\](.*?)(?=\[lang:[a-z]{2}\]|\Z)", re.DOTALL | re.IGNORECASE)
+    sections = {m.group(1).lower(): m.group(2).strip() for m in pattern.finditer(body)}
+    if not sections:
+        return body.strip()
+    return sections.get(lang) or sections.get("en") or next(iter(sections.values()), body.strip())
+
+
 def _pick_release_asset(assets, installed):
     target_ext = ".exe" if installed else ".zip"
     for asset in assets or []:
@@ -352,6 +363,17 @@ def _check_app_update_web_fallback(installed):
             asset_url = f"https://github.com/{GITHUB_REPO}/releases/download/{tag}/{fallback_name}"
             asset_name = fallback_name
 
+        raw_notes = ""
+        try:
+            r_notes = urllib.request.Request(
+                f"https://raw.githubusercontent.com/{GITHUB_REPO}/main/RELEASE_NOTES.md",
+                headers={"User-Agent": f"CloudExplorer/{APP_VERSION}"},
+            )
+            with urllib.request.urlopen(r_notes, timeout=10) as rn:
+                raw_notes = rn.read().decode("utf-8", errors="ignore")
+        except Exception:
+            pass
+
         has_update = _parse_version_tuple(latest) > _parse_version_tuple(APP_VERSION)
         return {
             "has_update": has_update,
@@ -359,6 +381,7 @@ def _check_app_update_web_fallback(installed):
             "latest": latest,
             "asset_url": asset_url,
             "asset_name": asset_name,
+            "notes": extract_localized_notes(raw_notes),
             "error": "",
         }
     except Exception as ex:
@@ -368,6 +391,7 @@ def _check_app_update_web_fallback(installed):
             "latest": "",
             "asset_url": "",
             "asset_name": "",
+            "notes": "",
             "error": str(ex),
         }
 
@@ -383,9 +407,10 @@ def check_app_update():
 
         latest = (release.get("tag_name") or "").lstrip("vV").strip()
         if not latest:
-            return {"has_update": False, "current": APP_VERSION, "latest": "", "asset_url": "", "asset_name": "", "error": ""}
+            return {"has_update": False, "current": APP_VERSION, "latest": "", "asset_url": "", "asset_name": "", "notes": "", "error": ""}
 
         asset_url, asset_name = _pick_release_asset(release.get("assets", []), installed)
+        notes = extract_localized_notes(str(release.get("body") or ""))
         has_update = _parse_version_tuple(latest) > _parse_version_tuple(APP_VERSION)
         return {
             "has_update": has_update,
@@ -393,6 +418,7 @@ def check_app_update():
             "latest": latest,
             "asset_url": asset_url,
             "asset_name": asset_name,
+            "notes": notes,
             "error": "",
         }
     except Exception:

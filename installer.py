@@ -29,8 +29,9 @@ LANG_STRINGS = {
         "desktop_chk": "Создать ярлык на рабочем столе",
         "winfsp_chk": "Установить драйвер WinFsp",
         "winfsp_desc": "Драйвер WinFsp нужен для подключения облачных хранилищ как локальных дисков в «Этот компьютер». Без него программа работает через свой интерфейс, но диски в Проводнике не отображаются.",
-        "launch_chk": "Запустить Cloud Explorer после установки",
+        "launch_chk": "Запустить Cloud Explorer",
         "install": "Установить",
+        "finish": "Завершить",
         "cancel": "Отмена",
         "copying": "Копирование файлов...",
         "winfsp_dl": "Скачивание и запуск установщика WinFsp...",
@@ -55,8 +56,9 @@ LANG_STRINGS = {
         "desktop_chk": "Create desktop shortcut",
         "winfsp_chk": "Install WinFsp driver",
         "winfsp_desc": "The WinFsp driver is required to mount cloud storage as local drives in 'This PC'. Without it, the app works through its own interface, but drives will not appear in Windows Explorer.",
-        "launch_chk": "Launch Cloud Explorer after installation",
+        "launch_chk": "Launch Cloud Explorer",
         "install": "Install",
+        "finish": "Finish",
         "cancel": "Cancel",
         "copying": "Copying files...",
         "winfsp_dl": "Downloading and launching WinFsp installer...",
@@ -81,8 +83,9 @@ LANG_STRINGS = {
         "desktop_chk": "Masaüstü kısayolu oluştur",
         "winfsp_chk": "WinFsp sürücüsünü yükle",
         "winfsp_desc": "WinFsp sürücüsü, bulut depolama alanlarını 'Bu Bilgisayar' içinde yerel disk olarak bağlamak için gereklidir. Onsuz program kendi arayüzünden çalışır, ancak diskler Dosya Gezgini'nde görünmez.",
-        "launch_chk": "Kurulumdan sonra Cloud Explorer'ı başlat",
+        "launch_chk": "Cloud Explorer'ı başlat",
         "install": "Yükle",
+        "finish": "Bitir",
         "cancel": "İptal",
         "copying": "Dosyalar kopyalanıyor...",
         "winfsp_dl": "WinFsp yükleyicisi indiriliyor ve başlatılıyor...",
@@ -212,6 +215,21 @@ def _wait_pid_exit(pid, timeout_sec=30):
         time.sleep(0.5)
 
 
+def _stop_running_app():
+    """Завершает запущенные CloudExplorer.exe и rclone.exe перед обновлением файлов."""
+    for proc_name in ("CloudExplorer.exe", "rclone.exe"):
+        try:
+            subprocess.run(
+                ["taskkill", "/F", "/IM", proc_name],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                creationflags=subprocess.CREATE_NO_WINDOW,
+            )
+        except Exception:
+            pass
+    time.sleep(0.8)
+
+
 def _perform_install(install_dir, create_desktop_shortcut, install_winfsp, lang="en", status_cb=None, progress_cb=None):
     tr = LANG_STRINGS.get(lang, LANG_STRINGS["en"])
     zip_path = _resource_zip()
@@ -223,6 +241,7 @@ def _perform_install(install_dir, create_desktop_shortcut, install_winfsp, lang=
     if callable(progress_cb):
         progress_cb(5)
 
+    _stop_running_app()
     os.makedirs(install_dir, exist_ok=True)
     with zipfile.ZipFile(zip_path, "r") as zf:
         members = zf.infolist()
@@ -373,6 +392,7 @@ class InstallerFrame(wx.Frame):
 
         self.chk_launch = wx.CheckBox(p, label="")
         self.chk_launch.SetValue(True)
+        self.chk_launch.Hide()
         v.Add(self.chk_launch, 0, wx.LEFT | wx.RIGHT | wx.TOP, 12)
 
         self.status_lbl = wx.StaticText(p, label="")
@@ -383,8 +403,11 @@ class InstallerFrame(wx.Frame):
 
         h_btns = wx.BoxSizer(wx.HORIZONTAL)
         self.btn_install = wx.Button(p, label="")
+        self.btn_finish = wx.Button(p, label="")
+        self.btn_finish.Hide()
         self.btn_cancel = wx.Button(p, label="")
         h_btns.Add(self.btn_install, 0, wx.RIGHT, 10)
+        h_btns.Add(self.btn_finish, 0, wx.RIGHT, 10)
         h_btns.Add(self.btn_cancel, 0)
         v.Add(h_btns, 0, wx.ALIGN_RIGHT | wx.ALL, 15)
 
@@ -393,6 +416,7 @@ class InstallerFrame(wx.Frame):
         self.lang_combo.Bind(wx.EVT_COMBOBOX, self.on_lang_change)
         self.btn_browse.Bind(wx.EVT_BUTTON, self.on_browse)
         self.btn_install.Bind(wx.EVT_BUTTON, self.on_install)
+        self.btn_finish.Bind(wx.EVT_BUTTON, self.on_finish)
         self.btn_cancel.Bind(wx.EVT_BUTTON, lambda e: self.Close())
 
         self.apply_texts()
@@ -413,6 +437,7 @@ class InstallerFrame(wx.Frame):
         self.winfsp_desc.Wrap(530)
         self.chk_launch.SetLabel(self.t("launch_chk"))
         self.btn_install.SetLabel(self.t("install"))
+        self.btn_finish.SetLabel(self.t("finish"))
         self.btn_cancel.SetLabel(self.t("cancel"))
         self.panel.Layout()
 
@@ -454,17 +479,16 @@ class InstallerFrame(wx.Frame):
                 )
 
                 def done():
-                    wx.MessageBox(
-                        self.t("done_msg"),
-                        self.t("done_title"),
-                        wx.OK | wx.ICON_INFORMATION,
-                        parent=self,
-                    )
-                    if launch_after:
-                        exe = os.path.join(install_dir, "CloudExplorer.exe")
-                        if os.path.exists(exe):
-                            _launch_unelevated(exe)
-                    self.Close()
+                    self.status_lbl.SetLabel(self.t("done_msg"))
+                    self.btn_install.Hide()
+                    self.btn_cancel.Hide()
+                    self.chk_desktop.Disable()
+                    self.chk_winfsp.Disable()
+                    self.dir_ctrl.Disable()
+                    self.chk_launch.Show()
+                    self.btn_finish.Show()
+                    self.panel.Layout()
+                    self.btn_finish.SetFocus()
 
                 wx.CallAfter(done)
             except Exception as ex:
@@ -478,6 +502,14 @@ class InstallerFrame(wx.Frame):
                 wx.CallAfter(err)
 
         threading.Thread(target=worker, daemon=True).start()
+
+    def on_finish(self, e):
+        install_dir = self.dir_ctrl.GetValue().strip()
+        if self.chk_launch.GetValue() and install_dir:
+            exe = os.path.join(install_dir, "CloudExplorer.exe")
+            if os.path.exists(exe):
+                _launch_unelevated(exe)
+        self.Close()
 
 
 if __name__ == "__main__":
