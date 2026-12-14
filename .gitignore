@@ -2,6 +2,7 @@ __pycache__/
 *.pyc
 build/
 dist/
+dist_release/
 *.spec
 rclone.dat
 rclone.tmp
