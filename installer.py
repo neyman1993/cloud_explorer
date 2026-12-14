@@ -186,7 +186,33 @@ def _register_uninstall(install_dir):
             continue
 
 
-def _perform_install(install_dir, create_desktop_shortcut, install_winfsp, lang="en", status_cb=None):
+def _launch_unelevated(exe_path):
+    """Запускает CloudExplorer.exe от имени обычного пользователя (через explorer.exe), чтобы диски были видны в Проводнике."""
+    try:
+        subprocess.Popen(["explorer.exe", exe_path])
+    except Exception:
+        subprocess.Popen([exe_path])
+
+
+def _wait_pid_exit(pid, timeout_sec=30):
+    if not pid or pid <= 0:
+        return
+    import ctypes
+    PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+    for _ in range(int(timeout_sec * 2)):
+        handle = ctypes.windll.kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, int(pid))
+        if not handle:
+            return
+        try:
+            exit_code = ctypes.c_ulong()
+            if ctypes.windll.kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code)) and exit_code.value != 259:
+                return
+        finally:
+            ctypes.windll.kernel32.CloseHandle(handle)
+        time.sleep(0.5)
+
+
+def _perform_install(install_dir, create_desktop_shortcut, install_winfsp, lang="en", status_cb=None, progress_cb=None):
     tr = LANG_STRINGS.get(lang, LANG_STRINGS["en"])
     zip_path = _resource_zip()
     if not os.path.exists(zip_path):
@@ -194,10 +220,18 @@ def _perform_install(install_dir, create_desktop_shortcut, install_winfsp, lang=
 
     if callable(status_cb):
         status_cb(tr["copying"])
+    if callable(progress_cb):
+        progress_cb(5)
 
     os.makedirs(install_dir, exist_ok=True)
     with zipfile.ZipFile(zip_path, "r") as zf:
-        zf.extractall(install_dir)
+        members = zf.infolist()
+        total = max(len(members), 1)
+        for idx, member in enumerate(members, 1):
+            zf.extract(member, install_dir)
+            if callable(progress_cb) and (idx % 10 == 0 or idx == total):
+                pct = 5 + int((idx / total) * (65 if install_winfsp else 90))
+                progress_cb(pct)
 
     with open(os.path.join(install_dir, "installed.flag"), "w", encoding="utf-8") as f:
         f.write(APP_VERSION)
@@ -217,6 +251,8 @@ def _perform_install(install_dir, create_desktop_shortcut, install_winfsp, lang=
         _create_shortcut(_desktop_shortcut_path(), exe_path, install_dir)
 
     _register_uninstall(install_dir)
+    if callable(progress_cb):
+        progress_cb(75 if install_winfsp else 100)
 
     if install_winfsp and not is_winfsp_installed():
         if callable(status_cb):
@@ -242,10 +278,15 @@ def _perform_install(install_dir, create_desktop_shortcut, install_winfsp, lang=
                         if not chunk:
                             break
                         out.write(chunk)
+                if callable(progress_cb):
+                    progress_cb(90)
                 p = subprocess.Popen(["msiexec", "/i", dest])
                 p.wait()
         except Exception:
             pass
+
+    if callable(progress_cb):
+        progress_cb(100)
 
 
 def _perform_uninstall():
@@ -286,7 +327,7 @@ class InstallerFrame(wx.Frame):
         super().__init__(
             None,
             title=LANG_STRINGS[self.lang]["title"],
-            size=(580, 460),
+            size=(580, 500),
             style=wx.DEFAULT_FRAME_STYLE & ~(wx.RESIZE_BORDER | wx.MAXIMIZE_BOX),
         )
         self.panel = wx.Panel(self)
@@ -336,6 +377,9 @@ class InstallerFrame(wx.Frame):
 
         self.status_lbl = wx.StaticText(p, label="")
         v.Add(self.status_lbl, 0, wx.LEFT | wx.RIGHT | wx.TOP, 12)
+
+        self.gauge = wx.Gauge(p, range=100, style=wx.GA_HORIZONTAL)
+        v.Add(self.gauge, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 12)
 
         h_btns = wx.BoxSizer(wx.HORIZONTAL)
         self.btn_install = wx.Button(p, label="")
@@ -406,6 +450,7 @@ class InstallerFrame(wx.Frame):
                     want_winfsp,
                     lang=cur_lang,
                     status_cb=lambda msg: wx.CallAfter(self.status_lbl.SetLabel, msg),
+                    progress_cb=lambda val: wx.CallAfter(self.gauge.SetValue, val),
                 )
 
                 def done():
@@ -418,7 +463,7 @@ class InstallerFrame(wx.Frame):
                     if launch_after:
                         exe = os.path.join(install_dir, "CloudExplorer.exe")
                         if os.path.exists(exe):
-                            subprocess.Popen([exe])
+                            _launch_unelevated(exe)
                     self.Close()
 
                 wx.CallAfter(done)
@@ -440,14 +485,23 @@ if __name__ == "__main__":
         _perform_uninstall()
     elif "--silent" in sys.argv:
         target_dir = os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"), "CloudExplorer")
+        wait_pid = 0
         for arg in sys.argv[1:]:
             if arg.startswith("--dir="):
                 target_dir = arg.split("=", 1)[1].strip('"')
-        time.sleep(2)
+            elif arg.startswith("--pid="):
+                try:
+                    wait_pid = int(arg.split("=", 1)[1].strip())
+                except Exception:
+                    pass
+        if wait_pid:
+            _wait_pid_exit(wait_pid)
+        else:
+            time.sleep(2)
         _perform_install(target_dir, create_desktop_shortcut=False, install_winfsp=False)
         exe = os.path.join(target_dir, "CloudExplorer.exe")
         if os.path.exists(exe):
-            subprocess.Popen([exe])
+            _launch_unelevated(exe)
     else:
         app = wx.App()
         InstallerFrame().Show()

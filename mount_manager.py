@@ -484,6 +484,13 @@ class MountManager:
         si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
         si.wShowWindow = 0
 
+        mount_log = os.path.join(tempfile.gettempdir(), f"ce_mount_{drive_letter}.log")
+        try:
+            if os.path.exists(mount_log):
+                os.remove(mount_log)
+        except Exception:
+            pass
+
         cmd = [
             RCLONE_EXE,
             "--config", CONF_PATH,
@@ -492,6 +499,8 @@ class MountManager:
             f"{drive_letter}:",
             "--vfs-cache-mode", "full",
             "--volname", remote_name,
+            "--log-level", "ERROR",
+            "--log-file", mount_log,
         ]
         logger.log(f"Mounting {remote_name}: on {drive_letter}:")
 
@@ -499,19 +508,25 @@ class MountManager:
             proc = subprocess.Popen(
                 cmd,
                 startupinfo=si,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                text=True,
-                encoding="utf-8",
-                errors="ignore",
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
             )
         except Exception as ex:
+            logger.log(f"Mount Popen error: {ex}")
             return False, str(ex)
 
-        for _i in range(20):
+        for _i in range(30):
             if proc.poll() is not None:
-                _, stderr = proc.communicate()
-                return False, (stderr or _("Не удалось подключить диск.")).strip()
+                err_txt = ""
+                try:
+                    if os.path.exists(mount_log):
+                        with open(mount_log, "r", encoding="utf-8", errors="ignore") as lf:
+                            err_txt = lf.read().strip()
+                except Exception:
+                    pass
+                logger.log(f"Mount failed ({drive_letter}:): {err_txt}")
+                return False, (err_txt or _("Не удалось подключить диск."))
             if os.path.exists(f"{drive_letter}:\\"):
                 with self._lock:
                     self._mounts[remote_name] = {"letter": drive_letter, "proc": proc}

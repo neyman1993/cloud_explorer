@@ -307,36 +307,50 @@ def get_rclone_version():
     return ""
 
 
-def check_app_update():
-    """Проверяет обновление Cloud Explorer на GitHub Releases (учитывает установочную/портативную версию)."""
-    url = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
-    installed = is_installed_version()
-    try:
-        req = urllib.request.Request(url, headers={"User-Agent": "CloudExplorer"})
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            release = json.loads(resp.read().decode("utf-8"))
+def _pick_release_asset(assets, installed):
+    target_ext = ".exe" if installed else ".zip"
+    for asset in assets or []:
+        name = str(asset.get("name") or "")
+        if name.lower().endswith(target_ext):
+            return str(asset.get("browser_download_url") or ""), name
+    return "", ""
 
-        latest = (release.get("tag_name") or "").lstrip("v").strip()
-        if not latest:
+
+def _check_app_update_web_fallback(installed):
+    """Запасная проверка обновлений через web-страницы GitHub (без лимита 60/час у api.github.com)."""
+    try:
+        req = urllib.request.Request(
+            f"https://github.com/{GITHUB_REPO}/releases/latest",
+            headers={"User-Agent": f"CloudExplorer/{APP_VERSION}"},
+        )
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            final_url = resp.geturl()
+        if "/releases/tag/" not in final_url:
             return {"has_update": False, "current": APP_VERSION, "latest": "", "asset_url": "", "asset_name": "", "error": ""}
 
+        tag = final_url.rstrip("/").split("/")[-1]
+        latest = tag.lstrip("vV").strip()
         asset_url = ""
         asset_name = ""
-        assets = release.get("assets", [])
-        if installed:
-            for asset in assets:
-                name = asset.get("name", "")
-                if name.lower().endswith(".exe"):
-                    asset_url = asset.get("browser_download_url", "")
-                    asset_name = name
-                    break
-        else:
-            for asset in assets:
-                name = asset.get("name", "")
-                if name.lower().endswith(".zip"):
-                    asset_url = asset.get("browser_download_url", "")
-                    asset_name = name
-                    break
+        target_ext = ".exe" if installed else ".zip"
+
+        req_assets = urllib.request.Request(
+            f"https://github.com/{GITHUB_REPO}/releases/expanded_assets/{tag}",
+            headers={"User-Agent": f"CloudExplorer/{APP_VERSION}"},
+        )
+        with urllib.request.urlopen(req_assets, timeout=15) as r2:
+            html = r2.read().decode("utf-8", errors="ignore")
+        for m in re.finditer(r'href="([^"]+/releases/download/[^"]+)"', html):
+            href = m.group(1)
+            if href.lower().endswith(target_ext):
+                asset_url = href if href.startswith("http") else f"https://github.com{href}"
+                asset_name = href.rstrip("/").split("/")[-1]
+                break
+
+        if not asset_url:
+            fallback_name = "CloudExplorer_Setup.exe" if installed else "CloudExplorer_Portable.zip"
+            asset_url = f"https://github.com/{GITHUB_REPO}/releases/download/{tag}/{fallback_name}"
+            asset_name = fallback_name
 
         has_update = _parse_version_tuple(latest) > _parse_version_tuple(APP_VERSION)
         return {
@@ -358,41 +372,98 @@ def check_app_update():
         }
 
 
+def check_app_update():
+    """Проверяет обновление Cloud Explorer на GitHub Releases (учитывает установочную/портативную версию)."""
+    url = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+    installed = is_installed_version()
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": f"CloudExplorer/{APP_VERSION}"})
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            release = json.loads(resp.read().decode("utf-8"))
+
+        latest = (release.get("tag_name") or "").lstrip("vV").strip()
+        if not latest:
+            return {"has_update": False, "current": APP_VERSION, "latest": "", "asset_url": "", "asset_name": "", "error": ""}
+
+        asset_url, asset_name = _pick_release_asset(release.get("assets", []), installed)
+        has_update = _parse_version_tuple(latest) > _parse_version_tuple(APP_VERSION)
+        return {
+            "has_update": has_update,
+            "current": APP_VERSION,
+            "latest": latest,
+            "asset_url": asset_url,
+            "asset_name": asset_name,
+            "error": "",
+        }
+    except Exception:
+        return _check_app_update_web_fallback(installed)
+
+
 def download_and_launch_app_update(asset_url, asset_name):
     """Скачивает обновление Cloud Explorer (.zip для портативной или Setup.exe для установленной)."""
     dl_path = os.path.join(tempfile.gettempdir(), asset_name or "CloudExplorer_update.zip")
-    req = urllib.request.Request(asset_url, headers={"User-Agent": "CloudExplorer"})
+    req = urllib.request.Request(asset_url, headers={"User-Agent": f"CloudExplorer/{APP_VERSION}"})
     with urllib.request.urlopen(req, timeout=180) as r, open(dl_path, "wb") as out:
         while True:
-            chunk = r.read(65536)
+            chunk = r.read(131072)
             if not chunk:
                 break
             out.write(chunk)
 
+    pid = os.getpid()
     if dl_path.lower().endswith(".zip"):
-        stage_dir = os.path.join(tempfile.gettempdir(), "ce_update_stage")
-        if os.path.isdir(stage_dir):
-            import shutil
-            shutil.rmtree(stage_dir, ignore_errors=True)
+        import shutil
+        tmp_root = os.path.join(APP_DIR, "_update_tmp")
+        if os.path.isdir(tmp_root):
+            shutil.rmtree(tmp_root, ignore_errors=True)
+        extract_dir = os.path.join(tmp_root, "extracted")
+        os.makedirs(extract_dir, exist_ok=True)
         with zipfile.ZipFile(dl_path, "r") as zf:
-            zf.extractall(stage_dir)
+            zf.extractall(extract_dir)
 
-        src_dir = stage_dir
-        entries = os.listdir(stage_dir)
-        if len(entries) == 1 and os.path.isdir(os.path.join(stage_dir, entries[0])):
-            src_dir = os.path.join(stage_dir, entries[0])
+        src_dir = extract_dir
+        if not os.path.isfile(os.path.join(src_dir, "CloudExplorer.exe")):
+            for child in os.listdir(extract_dir):
+                cand = os.path.join(extract_dir, child)
+                if os.path.isdir(cand) and os.path.isfile(os.path.join(cand, "CloudExplorer.exe")):
+                    src_dir = cand
+                    break
 
-        bat_path = os.path.join(tempfile.gettempdir(), "ce_apply_update.bat")
+        bat_path = os.path.join(tempfile.gettempdir(), f"ce_selfupdate_{pid}.cmd")
         exe_target = sys.executable if getattr(sys, "frozen", False) else os.path.join(APP_DIR, "CloudExplorer.exe")
+        lines = [
+            "@echo off",
+            "chcp 65001 >nul",
+            "setlocal",
+            f'set "PID={pid}"',
+            f'set "SRC={src_dir}"',
+            f'set "DST={APP_DIR}"',
+            f'set "EXE={exe_target}"',
+            f'set "TMPDIR={tmp_root}"',
+            "set /a TRIES=0",
+            ":waitloop",
+            'tasklist /FI "PID eq %PID%" 2>nul | find /I "%PID%" >nul',
+            "if not errorlevel 1 (",
+            "  set /a TRIES+=1",
+            "  if %TRIES% GEQ 30 goto do_copy",
+            "  timeout /t 1 /nobreak >nul",
+            "  goto waitloop",
+            ")",
+            ":do_copy",
+            'if exist "%SRC%\\_internal" robocopy "%SRC%\\_internal" "%DST%\\_internal" /MIR /R:5 /W:1 >nul',
+            'robocopy "%SRC%" "%DST%" /E /XD _internal _update_tmp /XF rclone.dat rclone.tmp debug.log /R:5 /W:1 >nul',
+            'if exist "%TMPDIR%" rmdir /S /Q "%TMPDIR%" >nul 2>&1',
+            "timeout /t 1 /nobreak >nul",
+            'start "" "%EXE%"',
+            '(goto) 2>nul & del "%~f0"',
+            "",
+        ]
         with open(bat_path, "w", encoding="utf-8") as bf:
-            bf.write("@echo off\r\n")
-            bf.write("timeout /t 2 /nobreak >nul\r\n")
-            bf.write(f'xcopy /E /Y /I "{src_dir}\\*" "{APP_DIR}\\" >nul\r\n')
-            bf.write(f'start "" "{exe_target}"\r\n')
-            bf.write('del "%~f0"\r\n')
-        subprocess.Popen(["cmd", "/c", bat_path], creationflags=subprocess.CREATE_NO_WINDOW)
+            bf.write("\r\n".join(lines))
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x00000200)
+        subprocess.Popen(["cmd.exe", "/c", bat_path], close_fds=True, creationflags=flags)
     else:
-        subprocess.Popen([dl_path, "--silent", f"--dir={APP_DIR}"])
+        subprocess.Popen([dl_path, "--silent", f"--dir={APP_DIR}", f"--pid={pid}"])
 
 
 def _load_cfg():
