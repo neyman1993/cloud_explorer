@@ -930,3 +930,6 @@ msgstr "Later"
 
 msgid "Улучшения стабильности и исправления ошибок."
 msgstr "Stability improvements and bug fixes."
+
+msgid "Очистка корзины..."
+msgstr "Emptying trash..."

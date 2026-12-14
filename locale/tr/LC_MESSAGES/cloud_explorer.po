@@ -922,3 +922,6 @@ msgstr "Sonra"
 
 msgid "Улучшения стабильности и исправления ошибок."
 msgstr "Kararlılık iyileştirmeleri ve hata düzeltmeleri."
+
+msgid "Очистка корзины..."
+msgstr "Çöp kutusu boşaltılıyor..."

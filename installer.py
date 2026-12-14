@@ -11,6 +11,7 @@ import urllib.request
 import winreg
 import zipfile
 import wx
+import accessible_helper
 
 APP_NAME = "Cloud Explorer"
 APP_VERSION = "1.0.0"
@@ -474,12 +475,12 @@ class InstallerFrame(wx.Frame):
                     create_desktop,
                     want_winfsp,
                     lang=cur_lang,
-                    status_cb=lambda msg: wx.CallAfter(self.status_lbl.SetLabel, msg),
+                    status_cb=lambda msg: wx.CallAfter(self._update_status, msg),
                     progress_cb=lambda val: wx.CallAfter(self.gauge.SetValue, val),
                 )
 
                 def done():
-                    self.status_lbl.SetLabel(self.t("done_msg"))
+                    self._update_status(self.t("done_msg"))
                     self.btn_install.Hide()
                     self.btn_cancel.Hide()
                     self.chk_desktop.Disable()
@@ -502,6 +503,10 @@ class InstallerFrame(wx.Frame):
                 wx.CallAfter(err)
 
         threading.Thread(target=worker, daemon=True).start()
+
+    def _update_status(self, msg):
+        self.status_lbl.SetLabel(msg)
+        accessible_helper.speak(msg)
 
     def on_finish(self, e):
         install_dir = self.dir_ctrl.GetValue().strip()

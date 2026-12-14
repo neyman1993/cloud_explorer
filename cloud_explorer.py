@@ -1740,14 +1740,29 @@ class MainApp(wx.Frame):
         if wx.MessageBox(confirm_text, _("Корзина"), wx.YES_NO | wx.ICON_QUESTION) != wx.YES:
             return
 
-        _, stderr, code = run_rclone_full(["cleanup", f"{self.cur_rem}:"])
-        if code == 0:
-            self.SetStatusText(done_text)
-            accessible_helper.speak(done_text)
-        else:
-            msg = f"{_('Не удалось очистить корзину')}: {stderr or 'rclone error'}"
-            self.SetStatusText(msg)
-            accessible_helper.speak(_("Не удалось очистить корзину"))
+        rem = self.cur_rem
+        self.SetStatusText(_("Очистка корзины..."))
+        accessible_helper.speak(_("Очистка корзины..."))
+
+        def worker():
+            _, stderr, code = run_rclone_full(["cleanup", f"{rem}:"], timeout=120)
+
+            def done():
+                if self.IsBeingDeleted():
+                    return
+                if code == 0:
+                    self.SetStatusText(done_text)
+                    accessible_helper.speak(done_text)
+                else:
+                    detail = stderr or "rclone error"
+                    msg = f"{_('Не удалось очистить корзину')}: {detail}"
+                    self.SetStatusText(msg)
+                    accessible_helper.speak(_("Не удалось очистить корзину"))
+                    wx.MessageBox(msg, _("Ошибка"), wx.OK | wx.ICON_ERROR, parent=self)
+
+            wx.CallAfter(done)
+
+        threading.Thread(target=worker, daemon=True).start()
 
     def restore_saved_mounts(self):
         saved = get_saved_mounts()
