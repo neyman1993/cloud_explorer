@@ -1,20 +1,20 @@
 [lang:ru]
-• Управление облачными дисками через rclone (68+ сервисов, быстрый поиск и автоподстановка логина).
-• Подключение облаков как локальных дисков в «Этот компьютер» (через WinFsp) с запоминанием дисков при перезапуске.
-• Контекстное меню Проводника для копирования публичной ссылки.
-• Настраиваемые горячие клавиши, сворачивание в трей (Ctrl+M) и озвучка версии (Shift+V).
-• Автообновление программы (установочной и портативной), rclone и WinFsp.
+• Автоматическое обновление списка файлов сразу после удаления, переименования, создания папки, копирования или перемещения.
+• Исправлено обновление rclone.exe в Program Files (повышение прав через UAC и сохранение актуальной версии в папке lib).
+• Улучшена очистка корзины облачных дисков с подробным озвучиванием результата через NVDA.
+• Добавлены метаданные версии Windows в исполняемые файлы программы и установщика.
+• Улучшена работа установщика (обновление поверх установленной версии, кнопка «Завершить» и запуск от имени текущего пользователя).
 
 [lang:en]
-• Manage cloud storage via rclone (68+ providers, quick search, auto login naming).
-• Mount clouds as local drives in This PC (via WinFsp) with persistent mount restoration.
-• Windows Explorer context menu to copy public links for mounted drives.
-• Customizable hotkeys, minimize/restore to tray (Ctrl+M), and version announcement (Shift+V).
-• Automatic updates for installed/portable builds, rclone, and WinFsp.
+• Automatic file list refresh immediately after deleting, renaming, creating folders, copying, or moving items.
+• Fixed rclone.exe self-update in Program Files (UAC elevation and keeping the latest version inside the lib folder).
+• Improved cloud trash cleanup with clear NVDA speech feedback on completion or error.
+• Added Windows PE version metadata to application and installer executables.
+• Improved installer behavior (seamless upgrade over existing installation, Finish button, and de-elevated launch).
 
 [lang:tr]
-• rclone üzerinden bulut yönetimi (68+ servis, hızlı arama ve otomatik kullanıcı adı adlandırma).
-• Bulutları Bilgisayarım'a yerel disk olarak bağlama (WinFsp ile) ve yeniden başlatmada otomatik geri yükleme.
-• Bağlı diskler için Windows Gezgini sağ tık menüsünden genel bağlantı kopyalama.
-• Özelleştirilebilir kısayol tuşları, tepsiye küçültme/gösterme (Ctrl+M) ve sürüm seslendirme (Shift+V).
-• Kurulumlu ve taşınabilir sürümler, rclone ve WinFsp için otomatik güncelleme.
+• Silme, yeniden adlandırma, klasör oluşturma, kopyalama veya taşıma işlemlerinden hemen sonra dosya listesinin otomatik yenilenmesi.
+• Program Files içinde rclone.exe güncelleme hatası düzeltildi (UAC yetki yükseltme ve güncel sürümü lib klasöründe saklama).
+• Bulut çöp kutusu temizleme işlemi geliştirildi ve NVDA üzerinden net sesli geri bildirim eklendi.
+• Uygulama ve kurulum dosyalarına Windows sürüm meta verileri eklendi.
+• Kurulum sihirbazı iyileştirildi (mevcut sürüm üzerine güncelleme, Bitir düğmesi ve normal kullanıcı olarak başlatma).

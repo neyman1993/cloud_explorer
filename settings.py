@@ -17,7 +17,7 @@ import zipfile
 import wx
 from cryptography.fernet import Fernet
 
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 GITHUB_REPO = "neyman1993/cloud_explorer"
 
 
@@ -823,7 +823,6 @@ DEFAULT_HOTKEYS = {
     "q_used": "Ctrl+2",
     "q_free": "Ctrl+3",
     "transfers": "Ctrl+4",
-    "version": "Shift+V",
     "help": "F1",
 }
 
@@ -846,7 +845,6 @@ def get_hotkey_actions_meta():
         ("q_used", _("Озвучить занятое место")),
         ("q_free", _("Озвучить свободное место")),
         ("transfers", _("Показать окна передач")),
-        ("version", _("Озвучить версию программы")),
         ("help", _("Справка")),
     ]
 

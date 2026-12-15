@@ -14,7 +14,7 @@ import wx
 import accessible_helper
 
 APP_NAME = "Cloud Explorer"
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 PUBLISHER = "Neyman Agayev"
 WINFSP_LATEST_API = "https://api.github.com/repos/winfsp/winfsp/releases/latest"
 UNINSTALL_REG_PATH = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\CloudExplorer"

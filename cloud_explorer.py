@@ -675,7 +675,6 @@ class MainApp(wx.Frame):
         self.Bind(wx.EVT_MENU, lambda e: self.refresh_files(announce=True), id=2015)
         self.Bind(wx.EVT_MENU, lambda e: self.on_minimize_tray_action(), id=2017)
         self.Bind(wx.EVT_MENU, self.on_rename_hotkey, id=2018)
-        self.Bind(wx.EVT_MENU, self.on_version_hotkey, id=2019)
 
         self.Bind(wx.EVT_CLOSE, self.on_exit)
         self.Bind(wx.EVT_ICONIZE, self.on_iconize)
@@ -771,7 +770,6 @@ class MainApp(wx.Frame):
             "refresh": 2015,
             "minimize_tray": 2017,
             "rename": 2018,
-            "version": 2019,
         }
 
         try:
@@ -1419,13 +1417,25 @@ class MainApp(wx.Frame):
 
         def worker():
             errors = []
+            deleted_ok = []
             for item in items:
                 op = "purge" if self.item_is_dir(item) else "deletefile"
                 _, stderr, code = run_rclone_full([op, self.item_remote_path(item)])
                 if code != 0:
                     errors.append(f"{self.item_name(item)}: {stderr or 'rclone error'}")
+                else:
+                    deleted_ok.append(item)
 
             def done():
+                if deleted_ok and not callable(refresh_callback):
+                    deleted_ids = {id(it) for it in deleted_ok}
+                    deleted_paths = {self.item_remote_path(it) for it in deleted_ok}
+                    self.current_items = [
+                        it for it in self.current_items
+                        if id(it) not in deleted_ids and self.item_remote_path(it) not in deleted_paths
+                    ]
+                    self.upd_ui(self.current_items, announce=False)
+
                 if errors:
                     msg = "\n".join(errors[:5])
                     wx.MessageBox(msg, _("Ошибка удаления"), wx.OK | wx.ICON_ERROR)
@@ -1439,6 +1449,7 @@ class MainApp(wx.Frame):
                     refresh_callback(None)
                 else:
                     self.refresh_files()
+                    wx.CallLater(400, self.refresh_files)
 
             wx.CallAfter(done)
 
@@ -1475,6 +1486,7 @@ class MainApp(wx.Frame):
                         refresh_callback(None)
                     else:
                         self.refresh_files()
+                        wx.CallLater(400, self.refresh_files)
                 else:
                     msg = f"{_('Ошибка переименования')}: {stderr or 'rclone error'}"
                     wx.MessageBox(msg, _("Ошибка"), wx.OK | wx.ICON_ERROR)
@@ -1504,6 +1516,9 @@ class MainApp(wx.Frame):
                     def after():
                         if callable(refresh_callback):
                             refresh_callback(None)
+                        else:
+                            self.refresh_files()
+                            wx.CallLater(400, self.refresh_files)
 
                     self.create_transfer_dialog(f"{_('Передача')}: {name}", args, on_finish_callback=after)
         d.Destroy()
@@ -1783,14 +1798,6 @@ class MainApp(wx.Frame):
         dlg = AboutDlg(self)
         dlg.ShowModal()
         dlg.Destroy()
-
-    def on_version_hotkey(self, e):
-        rclone_ver = get_rclone_version()
-        txt = f"Cloud Explorer {_('версия')} {APP_VERSION}"
-        if rclone_ver:
-            txt += f", {rclone_ver}"
-        self.SetStatusText(txt)
-        accessible_helper.speak(txt)
 
     def check_app_updates(self, silent_if_latest=False):
         if not silent_if_latest:
@@ -2122,7 +2129,6 @@ class MainApp(wx.Frame):
                 "delete": lambda: self.on_delete_hotkey(None),
                 "mkdir": lambda: self.on_mkdir(None),
                 "search": lambda: self.on_search(None),
-                "version": lambda: self.on_version_hotkey(None),
                 "help": lambda: self.on_help(None),
                 "q_total": lambda: self.on_q_total(None),
                 "q_used": lambda: self.on_q_used(None),
@@ -2250,6 +2256,7 @@ class MainApp(wx.Frame):
                 _, stderr, code = run_rclone_full(["mkdir", self.build_remote_path(name)])
                 if code == 0:
                     self.refresh_files()
+                    wx.CallLater(400, self.refresh_files)
                 else:
                     msg = f"{_('Не удалось создать папку')}: {stderr or 'rclone error'}"
                     wx.MessageBox(msg, _("Ошибка"), wx.OK | wx.ICON_ERROR)
