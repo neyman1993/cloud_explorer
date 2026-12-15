@@ -1,3 +1,4 @@
+import ctypes
 import json
 import locale
 import os
@@ -14,7 +15,7 @@ import wx
 import accessible_helper
 
 APP_NAME = "Cloud Explorer"
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.1.1"
 PUBLISHER = "Neyman Agayev"
 WINFSP_LATEST_API = "https://api.github.com/repos/winfsp/winfsp/releases/latest"
 UNINSTALL_REG_PATH = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\CloudExplorer"
@@ -248,7 +249,15 @@ def _perform_install(install_dir, create_desktop_shortcut, install_winfsp, lang=
         members = zf.infolist()
         total = max(len(members), 1)
         for idx, member in enumerate(members, 1):
-            zf.extract(member, install_dir)
+            for attempt in range(5):
+                try:
+                    zf.extract(member, install_dir)
+                    break
+                except PermissionError:
+                    if attempt >= 4:
+                        raise
+                    _stop_running_app()
+                    time.sleep(0.4)
             if callable(progress_cb) and (idx % 10 == 0 or idx == total):
                 pct = 5 + int((idx / total) * (65 if install_winfsp else 90))
                 progress_cb(pct)
@@ -517,7 +526,30 @@ class InstallerFrame(wx.Frame):
         self.Close()
 
 
+def _is_admin():
+    try:
+        return bool(ctypes.windll.shell32.IsUserAnAdmin())
+    except Exception:
+        return False
+
+
+def _relaunch_elevated():
+    args = [a for a in sys.argv[1:] if a != "--elevated"] + ["--elevated"]
+    exe = sys.executable
+    if getattr(sys, "frozen", False):
+        params = subprocess.list2cmdline(args)
+    else:
+        params = subprocess.list2cmdline([os.path.abspath(__file__)] + args)
+    rc = ctypes.windll.shell32.ShellExecuteW(None, "runas", exe, params, os.path.dirname(exe), 1)
+    return int(rc) > 32
+
+
 if __name__ == "__main__":
+    if not _is_admin() and "--elevated" not in sys.argv:
+        if _relaunch_elevated():
+            sys.exit(0)
+        sys.exit(1)
+
     if "--uninstall" in sys.argv:
         _perform_uninstall()
     elif "--silent" in sys.argv:

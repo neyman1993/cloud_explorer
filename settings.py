@@ -17,7 +17,7 @@ import zipfile
 import wx
 from cryptography.fernet import Fernet
 
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.1.1"
 GITHUB_REPO = "neyman1993/cloud_explorer"
 
 
@@ -199,18 +199,34 @@ def run_rclone_full(args, timeout=None):
     si.wShowWindow = 0
 
     cmd = [RCLONE_EXE, "--config", CONF_PATH] + args
+    eff_timeout = 300 if timeout is None else timeout
     try:
         res = subprocess.run(
             cmd,
+            stdin=subprocess.DEVNULL,
             startupinfo=si,
             capture_output=True,
             text=True,
             encoding="utf-8",
             errors="ignore",
-            timeout=timeout,
+            timeout=eff_timeout,
         )
-        return res.stdout.strip(), res.stderr.strip(), res.returncode
+        out = (res.stdout or "").strip()
+        err = (res.stderr or "").strip()
+        if res.returncode != 0:
+            try:
+                from logger import log_command
+                safe_cmd = cmd if "config" not in cmd else cmd[:4] + ["<redacted>"]
+                log_command(safe_cmd, out, err, res.returncode)
+            except Exception:
+                pass
+        return out, err, res.returncode
     except Exception as ex:
+        try:
+            from logger import log
+            log(f"rclone execution error ({args[:2]}): {ex}")
+        except Exception:
+            pass
         return "", str(ex), -1
 
 
@@ -503,21 +519,44 @@ def check_app_update():
         return _check_app_update_web_fallback(installed)
 
 
-def download_and_launch_app_update(asset_url, asset_name):
-    """Скачивает обновление Cloud Explorer (.zip для портативной или Setup.exe для установленной)."""
+def download_app_update(asset_url, asset_name, progress_cb=None, cancel_check=None):
+    """Скачивает и подготавливает обновление Cloud Explorer (.zip для портативной или Setup.exe для установленной)."""
+    import shutil
+
     dl_path = os.path.join(tempfile.gettempdir(), asset_name or "CloudExplorer_update.zip")
     req = urllib.request.Request(asset_url, headers={"User-Agent": f"CloudExplorer/{APP_VERSION}"})
-    with urllib.request.urlopen(req, timeout=180) as r, open(dl_path, "wb") as out:
-        while True:
-            chunk = r.read(131072)
-            if not chunk:
-                break
-            out.write(chunk)
+    try:
+        with urllib.request.urlopen(req, timeout=180) as r, open(dl_path, "wb") as out:
+            total_hdr = r.headers.get("Content-Length")
+            total_bytes = int(total_hdr) if total_hdr and total_hdr.isdigit() else 0
+            downloaded = 0
+            while True:
+                if callable(cancel_check) and cancel_check():
+                    raise InterruptedError("Cancelled")
+                chunk = r.read(65536)
+                if not chunk:
+                    break
+                out.write(chunk)
+                downloaded += len(chunk)
+                if callable(progress_cb):
+                    pct = int((downloaded * 100) / total_bytes) if total_bytes > 0 else -1
+                    progress_cb(downloaded, total_bytes, pct, "download")
+    except Exception:
+        try:
+            if os.path.exists(dl_path):
+                os.remove(dl_path)
+        except Exception:
+            pass
+        raise
 
     pid = os.getpid()
     if dl_path.lower().endswith(".zip"):
-        import shutil
+        if callable(progress_cb):
+            progress_cb(1, 1, 100, "extract")
+
         tmp_root = os.path.join(APP_DIR, "_update_tmp")
+        if not _is_dir_writable(APP_DIR):
+            tmp_root = os.path.join(tempfile.gettempdir(), f"ce_update_tmp_{pid}")
         if os.path.isdir(tmp_root):
             shutil.rmtree(tmp_root, ignore_errors=True)
         extract_dir = os.path.join(tmp_root, "extracted")
@@ -544,6 +583,7 @@ def download_and_launch_app_update(asset_url, asset_name):
             f'set "DST={APP_DIR}"',
             f'set "EXE={exe_target}"',
             f'set "TMPDIR={tmp_root}"',
+            f'set "DLZIP={dl_path}"',
             "set /a TRIES=0",
             ":waitloop",
             'tasklist /FI "PID eq %PID%" 2>nul | find /I "%PID%" >nul',
@@ -557,6 +597,7 @@ def download_and_launch_app_update(asset_url, asset_name):
             'if exist "%SRC%\\_internal" robocopy "%SRC%\\_internal" "%DST%\\_internal" /MIR /R:5 /W:1 >nul',
             'robocopy "%SRC%" "%DST%" /E /XD _internal _update_tmp /XF rclone.dat rclone.tmp debug.log /R:5 /W:1 >nul',
             'if exist "%TMPDIR%" rmdir /S /Q "%TMPDIR%" >nul 2>&1',
+            'if exist "%DLZIP%" del /f /q "%DLZIP%" >nul 2>&1',
             "timeout /t 1 /nobreak >nul",
             'start "" "%EXE%"',
             '(goto) 2>nul & del "%~f0"',
@@ -564,10 +605,57 @@ def download_and_launch_app_update(asset_url, asset_name):
         ]
         with open(bat_path, "w", encoding="utf-8") as bf:
             bf.write("\r\n".join(lines))
+        return {"kind": "portable", "dl_path": dl_path, "bat_path": bat_path, "tmp_root": tmp_root}
+
+    return {"kind": "setup", "dl_path": dl_path}
+
+
+def cleanup_prepared_update(prepared):
+    import shutil
+    if not prepared:
+        return
+    for key in ("bat_path", "dl_path"):
+        p = prepared.get(key)
+        if p and os.path.isfile(p):
+            try:
+                os.remove(p)
+            except Exception:
+                pass
+    tmp_root = prepared.get("tmp_root")
+    if tmp_root and os.path.isdir(tmp_root):
+        shutil.rmtree(tmp_root, ignore_errors=True)
+
+
+def launch_app_update(prepared):
+    """Запускает подготовленное обновление (UAC runas для установщика, .cmd для портативной)."""
+    if not prepared:
+        raise ValueError("No update prepared")
+    kind = prepared.get("kind")
+    if kind == "portable":
+        bat_path = prepared["bat_path"]
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x00000200)
         subprocess.Popen(["cmd.exe", "/c", bat_path], close_fds=True, creationflags=flags)
-    else:
-        subprocess.Popen([dl_path, "--silent", f"--dir={APP_DIR}", f"--pid={pid}"])
+        return
+
+    dl_path = prepared["dl_path"]
+    pid = os.getpid()
+    params = subprocess.list2cmdline(["--silent", f"--dir={APP_DIR}", f"--pid={pid}"])
+    rc = ctypes.windll.shell32.ShellExecuteW(
+        None,
+        "runas",
+        dl_path,
+        params,
+        os.path.dirname(dl_path),
+        1,
+    )
+    if int(rc) <= 32:
+        raise OSError(f"{_('Требуются права администратора для установки обновления')} (код: {int(rc)})")
+
+
+def download_and_launch_app_update(asset_url, asset_name):
+    """Скачивает и сразу запускает обновление Cloud Explorer."""
+    prepared = download_app_update(asset_url, asset_name)
+    launch_app_update(prepared)
 
 
 def _load_cfg():

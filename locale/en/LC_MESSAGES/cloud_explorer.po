@@ -933,3 +933,48 @@ msgstr "Stability improvements and bug fixes."
 
 msgid "Очистка корзины..."
 msgstr "Emptying trash..."
+
+msgid "Отмена загрузки..."
+msgstr "Cancelling download..."
+
+msgid "Распаковка обновления..."
+msgstr "Extracting update..."
+
+msgid "Скачивание обновления"
+msgstr "Downloading update"
+
+msgid "МБ"
+msgstr "MB"
+
+msgid "Обновление загружено"
+msgstr "Update downloaded"
+
+msgid "Обновление загружено и готово к установке"
+msgstr "Update downloaded and ready to install"
+
+msgid "Обновление Cloud Explorer"
+msgstr "Cloud Explorer update"
+
+msgid "загружено и готово к установке."
+msgstr "is downloaded and ready to install."
+
+msgid "Перезапустить программу сейчас для установки обновления?"
+msgstr "Restart the application now to install the update?"
+
+msgid "Обновление отменено"
+msgstr "Update cancelled"
+
+msgid "Ошибка обновления программы"
+msgstr "Application update error"
+
+msgid "Требуются права администратора для установки обновления"
+msgstr "Administrator privileges are required to install the update"
+
+msgid "Переименование..."
+msgstr "Renaming..."
+
+msgid "Создание папки..."
+msgstr "Creating folder..."
+
+msgid "Папка создана"
+msgstr "Folder created"

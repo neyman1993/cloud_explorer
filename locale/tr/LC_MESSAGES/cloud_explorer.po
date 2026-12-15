@@ -925,3 +925,48 @@ msgstr "Kararlılık iyileştirmeleri ve hata düzeltmeleri."
 
 msgid "Очистка корзины..."
 msgstr "Çöp kutusu boşaltılıyor..."
+
+msgid "Отмена загрузки..."
+msgstr "İndirme iptal ediliyor..."
+
+msgid "Распаковка обновления..."
+msgstr "Güncelleme çıkarılıyor..."
+
+msgid "Скачивание обновления"
+msgstr "Güncelleme indiriliyor"
+
+msgid "МБ"
+msgstr "MB"
+
+msgid "Обновление загружено"
+msgstr "Güncelleme indirildi"
+
+msgid "Обновление загружено и готово к установке"
+msgstr "Güncelleme indirildi ve kuruluma hazır"
+
+msgid "Обновление Cloud Explorer"
+msgstr "Cloud Explorer güncellemesi"
+
+msgid "загружено и готово к установке."
+msgstr "indirildi ve kuruluma hazır."
+
+msgid "Перезапустить программу сейчас для установки обновления?"
+msgstr "Güncellemeyi yüklemek için uygulama şimdi yeniden başlatılsın mı?"
+
+msgid "Обновление отменено"
+msgstr "Güncelleme iptal edildi"
+
+msgid "Ошибка обновления программы"
+msgstr "Uygulama güncelleme hatası"
+
+msgid "Требуются права администратора для установки обновления"
+msgstr "Güncellemeyi yüklemek için yönetici izinleri gerekiyor"
+
+msgid "Переименование..."
+msgstr "Yeniden adlandırılıyor..."
+
+msgid "Создание папки..."
+msgstr "Klasör oluşturuluyor..."
+
+msgid "Папка создана"
+msgstr "Klasör oluşturuldu"

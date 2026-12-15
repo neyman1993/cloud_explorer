@@ -9,6 +9,7 @@ import webbrowser
 import threading
 import sys
 import subprocess
+import time
 from settings import (
     run_rclone,
     run_rclone_full,
@@ -41,6 +42,9 @@ from settings import (
     cleanup_rclone_old,
     get_rclone_version,
     check_app_update,
+    download_app_update,
+    launch_app_update,
+    cleanup_prepared_update,
     download_and_launch_app_update,
     get_license_accepted,
     save_license_accepted,
@@ -527,6 +531,74 @@ class AppUpdateDlg(wx.Dialog):
 
         self.SetSizer(v)
         apply_theme(self)
+
+
+class AppUpdateProgressDlg(wx.Dialog):
+    def __init__(self, parent):
+        super().__init__(
+            parent,
+            title=_("Обновление программы"),
+            size=(460, 175),
+            style=wx.DEFAULT_DIALOG_STYLE,
+        )
+        self.cancelled = False
+        self._last_spoken_pct = -25
+
+        v = wx.BoxSizer(wx.VERTICAL)
+        self.status_lbl = wx.StaticText(self, label=_("Скачивание обновления программы..."))
+        v.Add(self.status_lbl, 0, wx.EXPAND | wx.ALL, 12)
+
+        self.gauge = wx.Gauge(self, range=100, style=wx.GA_HORIZONTAL)
+        v.Add(self.gauge, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 12)
+
+        self.btn_cancel = wx.Button(self, wx.ID_CANCEL, _("Отмена"))
+        self.btn_cancel.Bind(wx.EVT_BUTTON, self.on_cancel)
+        v.Add(self.btn_cancel, 0, wx.ALIGN_RIGHT | wx.ALL, 12)
+
+        self.SetSizer(v)
+        self.Bind(wx.EVT_CLOSE, self.on_cancel)
+        self.Bind(wx.EVT_CHAR_HOOK, self._on_char_hook)
+        apply_theme(self)
+        self.CenterOnParent()
+
+    def _on_char_hook(self, e):
+        if e.GetKeyCode() == wx.WXK_ESCAPE:
+            self.on_cancel(e)
+        else:
+            e.Skip()
+
+    def on_cancel(self, e):
+        self.cancelled = True
+        self.btn_cancel.Disable()
+        self.status_lbl.SetLabel(_("Отмена загрузки..."))
+        accessible_helper.speak(_("Отмена загрузки..."))
+
+    def update_progress(self, downloaded, total, percent, phase):
+        if self.IsBeingDeleted() or self.cancelled:
+            return
+        if phase == "extract":
+            self.gauge.Pulse()
+            txt = _("Распаковка обновления...")
+            self.status_lbl.SetLabel(txt)
+            if self._last_spoken_pct != 999:
+                self._last_spoken_pct = 999
+                accessible_helper.speak(txt)
+            return
+
+        if total > 0 and percent >= 0:
+            pct = max(0, min(100, int(percent)))
+            self.gauge.SetValue(pct)
+            dl_mb = downloaded / (1024 * 1024)
+            tot_mb = total / (1024 * 1024)
+            txt = f"{_('Скачивание обновления')}: {pct}% ({dl_mb:.1f} / {tot_mb:.1f} {_('МБ')})"
+            self.status_lbl.SetLabel(txt)
+            if pct - self._last_spoken_pct >= 25 or pct == 100:
+                self._last_spoken_pct = pct
+                accessible_helper.speak(f"{_('Скачивание обновления')}: {pct}%")
+        else:
+            self.gauge.Pulse()
+            dl_mb = downloaded / (1024 * 1024)
+            self.status_lbl.SetLabel(f"{_('Скачивание обновления')}: {dl_mb:.1f} {_('МБ')}")
 
 
 class CloudExplorerTrayIcon(wx.adv.TaskBarIcon):
@@ -1035,8 +1107,15 @@ class MainApp(wx.Frame):
                 return
             try:
                 data = json.loads(out)
+                if not isinstance(data, list):
+                    data = []
             except Exception:
                 data = []
+            for it in data:
+                if isinstance(it, dict):
+                    it["__remote"] = target_rem
+                    rel_part = (it.get("Path") or it.get("Name") or "").strip("/")
+                    it["__rel_path"] = f"{target_path}/{rel_part}".strip("/") if target_path else rel_part
             wx.CallAfter(self.upd_ui, data, announce, req_id)
 
         threading.Thread(target=go, daemon=True).start()
@@ -1184,12 +1263,12 @@ class MainApp(wx.Frame):
     def item_rel_path(self, item):
         if not item:
             return ""
-        rel = item.get("__rel_path") or item.get("Path")
+        rel = item.get("__rel_path")
         if rel:
-            return rel
-        name = item.get("Name", "")
+            return rel.strip("/")
+        name = (item.get("Name") or item.get("Path") or "").strip("/")
         if self.cur_path and name:
-            return f"{self.cur_path}/{name}"
+            return f"{self.cur_path}/{name}".strip("/")
         return name
 
     def item_remote_path(self, item):
@@ -1409,7 +1488,7 @@ class MainApp(wx.Frame):
         else:
             prompt = f"{_('Удалить выбранные объекты')} ({len(items)})?"
 
-        if wx.MessageBox(prompt, _("Удаление"), wx.YES_NO | wx.ICON_QUESTION) != wx.YES:
+        if wx.MessageBox(prompt, _("Удаление"), wx.YES_NO | wx.ICON_QUESTION, parent=self) != wx.YES:
             return
 
         self.SetStatusText(_("Удаление..."))
@@ -1418,15 +1497,21 @@ class MainApp(wx.Frame):
         def worker():
             errors = []
             deleted_ok = []
-            for item in items:
-                op = "purge" if self.item_is_dir(item) else "deletefile"
-                _, stderr, code = run_rclone_full([op, self.item_remote_path(item)])
-                if code != 0:
-                    errors.append(f"{self.item_name(item)}: {stderr or 'rclone error'}")
-                else:
-                    deleted_ok.append(item)
+            try:
+                for item in items:
+                    op = "purge" if self.item_is_dir(item) else "deletefile"
+                    target_path = self.item_remote_path(item)
+                    _, stderr, code = run_rclone_full([op, target_path], timeout=180)
+                    if code != 0:
+                        errors.append(f"{self.item_name(item)}: {stderr or 'rclone error'}")
+                    else:
+                        deleted_ok.append(item)
+            except Exception as ex:
+                errors.append(str(ex))
 
             def done():
+                if self.IsBeingDeleted():
+                    return
                 if deleted_ok and not callable(refresh_callback):
                     deleted_ids = {id(it) for it in deleted_ok}
                     deleted_paths = {self.item_remote_path(it) for it in deleted_ok}
@@ -1438,9 +1523,9 @@ class MainApp(wx.Frame):
 
                 if errors:
                     msg = "\n".join(errors[:5])
-                    wx.MessageBox(msg, _("Ошибка удаления"), wx.OK | wx.ICON_ERROR)
                     self.SetStatusText(_("Ошибка удаления"))
                     accessible_helper.speak(_("Ошибка удаления"))
+                    wx.MessageBox(msg, _("Ошибка удаления"), wx.OK | wx.ICON_ERROR, parent=self)
                 else:
                     self.SetStatusText(_("Удалено"))
                     accessible_helper.speak(_("Удалено"))
@@ -1477,21 +1562,36 @@ class MainApp(wx.Frame):
                 rel_dir = "/".join(self.item_rel_path(item).split("/")[:-1]).strip("/")
                 new_rel = f"{rel_dir}/{new_name}".strip("/")
                 new_path = f"{self.item_remote(item)}:{new_rel}"
-                _, stderr, code = run_rclone_full(["moveto", old_path, new_path])
-                if code == 0:
-                    txt = f"{_('Переименовано в')} {new_name}"
-                    self.SetStatusText(txt)
-                    accessible_helper.speak(txt)
-                    if callable(refresh_callback):
-                        refresh_callback(None)
-                    else:
-                        self.refresh_files()
-                        wx.CallLater(400, self.refresh_files)
-                else:
-                    msg = f"{_('Ошибка переименования')}: {stderr or 'rclone error'}"
-                    wx.MessageBox(msg, _("Ошибка"), wx.OK | wx.ICON_ERROR)
-                    self.SetStatusText(msg)
-                    accessible_helper.speak(_("Ошибка переименования"))
+                self.SetStatusText(_("Переименование..."))
+                accessible_helper.speak(_("Переименование..."))
+
+                def worker():
+                    try:
+                        _, stderr, code = run_rclone_full(["moveto", old_path, new_path], timeout=120)
+                    except Exception as ex:
+                        stderr, code = str(ex), -1
+
+                    def done():
+                        if self.IsBeingDeleted():
+                            return
+                        if code == 0:
+                            txt = f"{_('Переименовано в')} {new_name}"
+                            self.SetStatusText(txt)
+                            accessible_helper.speak(txt)
+                            if callable(refresh_callback):
+                                refresh_callback(None)
+                            else:
+                                self.refresh_files()
+                                wx.CallLater(400, self.refresh_files)
+                        else:
+                            msg = f"{_('Ошибка переименования')}: {stderr or 'rclone error'}"
+                            self.SetStatusText(msg)
+                            accessible_helper.speak(_("Ошибка переименования"))
+                            wx.MessageBox(msg, _("Ошибка"), wx.OK | wx.ICON_ERROR, parent=self)
+
+                    wx.CallAfter(done)
+
+                threading.Thread(target=worker, daemon=True).start()
         d.Destroy()
 
     def copy_move_items_to_cloud(self, items, mode, refresh_callback=None):
@@ -1511,7 +1611,10 @@ class MainApp(wx.Frame):
                     else:
                         op = "copyto" if mode == "copy" else "moveto"
                     dst_target = f"{dst}/{name}" if not dst.endswith(":") else f"{dst}{name}"
-                    args = [RCLONE_EXE, "--config", CONF_PATH, op, self.item_remote_path(item), dst_target]
+                    src_path = self.item_remote_path(item)
+                    if src_path == dst_target:
+                        continue
+                    args = [RCLONE_EXE, "--config", CONF_PATH, op, src_path, dst_target]
 
                     def after():
                         if callable(refresh_callback):
@@ -1579,6 +1682,7 @@ class MainApp(wx.Frame):
             try:
                 if refresh_after:
                     self.refresh_files()
+                    wx.CallLater(400, self.refresh_files)
             finally:
                 if callable(on_finish_callback):
                     on_finish_callback()
@@ -1839,18 +1943,84 @@ class MainApp(wx.Frame):
         self.SetStatusText(_("Скачивание обновления программы..."))
         accessible_helper.speak(_("Скачивание обновления программы..."))
 
+        prog_dlg = AppUpdateProgressDlg(self)
+        prog_dlg.Show()
+        prog_dlg.Raise()
+
         def worker():
+            last_ui_ts = [0.0]
+
+            def on_progress(downloaded, total, percent, phase):
+                now = time.time()
+                if phase == "download" and percent not in (0, 100) and (now - last_ui_ts[0] < 0.15):
+                    return
+                last_ui_ts[0] = now
+                if not self.IsBeingDeleted() and prog_dlg and not prog_dlg.IsBeingDeleted():
+                    wx.CallAfter(prog_dlg.update_progress, downloaded, total, percent, phase)
+
+            def is_cancelled():
+                return self.IsBeingDeleted() or not prog_dlg or prog_dlg.IsBeingDeleted() or prog_dlg.cancelled
+
             try:
-                download_and_launch_app_update(res["asset_url"], res["asset_name"])
-                wx.CallAfter(self.force_exit)
-            except Exception as ex:
-                wx.CallAfter(
-                    wx.MessageBox,
-                    f"{_('Не удалось обновить программу')}:\n{ex}",
-                    _("Ошибка"),
-                    wx.OK | wx.ICON_ERROR,
-                    self,
+                prepared = download_app_update(
+                    res["asset_url"],
+                    res["asset_name"],
+                    progress_cb=on_progress,
+                    cancel_check=is_cancelled,
                 )
+
+                def on_ready():
+                    if prog_dlg and not prog_dlg.IsBeingDeleted():
+                        prog_dlg.Destroy()
+                    if self.IsBeingDeleted():
+                        cleanup_prepared_update(prepared)
+                        return
+
+                    self.SetStatusText(_("Обновление загружено"))
+                    accessible_helper.speak(_("Обновление загружено и готово к установке"))
+                    prompt = (
+                        f"{_('Обновление Cloud Explorer')} ({res.get('latest', '')}) {_('загружено и готово к установке.')}\n\n"
+                        f"{_('Перезапустить программу сейчас для установки обновления?')}"
+                    )
+                    if wx.MessageBox(prompt, _("Обновление программы"), wx.YES_NO | wx.ICON_QUESTION, parent=self) == wx.YES:
+                        try:
+                            launch_app_update(prepared)
+                            self.force_exit()
+                        except Exception as launch_ex:
+                            wx.MessageBox(
+                                f"{_('Не удалось обновить программу')}:\n{launch_ex}",
+                                _("Ошибка"),
+                                wx.OK | wx.ICON_ERROR,
+                                parent=self,
+                            )
+                    else:
+                        cleanup_prepared_update(prepared)
+
+                wx.CallAfter(on_ready)
+            except InterruptedError:
+                def on_cancelled():
+                    if prog_dlg and not prog_dlg.IsBeingDeleted():
+                        prog_dlg.Destroy()
+                    if not self.IsBeingDeleted():
+                        self.SetStatusText(_("Обновление отменено"))
+                        accessible_helper.speak(_("Обновление отменено"))
+
+                wx.CallAfter(on_cancelled)
+            except Exception as ex:
+                def on_err():
+                    if prog_dlg and not prog_dlg.IsBeingDeleted():
+                        prog_dlg.Destroy()
+                    if not self.IsBeingDeleted():
+                        self.SetStatusText(_("Ошибка обновления программы"))
+                        accessible_helper.speak(_("Ошибка обновления программы"))
+                        wx.MessageBox(
+                            f"{_('Не удалось обновить программу')}:\n{ex}",
+                            _("Ошибка"),
+                            wx.OK | wx.ICON_ERROR,
+                            self,
+                        )
+
+                wx.CallAfter(on_err)
 
         threading.Thread(target=worker, daemon=True).start()
 
@@ -2253,13 +2423,34 @@ class MainApp(wx.Frame):
         if d.ShowModal() == wx.ID_OK:
             name = d.GetValue().strip()
             if name:
-                _, stderr, code = run_rclone_full(["mkdir", self.build_remote_path(name)])
-                if code == 0:
-                    self.refresh_files()
-                    wx.CallLater(400, self.refresh_files)
-                else:
-                    msg = f"{_('Не удалось создать папку')}: {stderr or 'rclone error'}"
-                    wx.MessageBox(msg, _("Ошибка"), wx.OK | wx.ICON_ERROR)
+                target = self.build_remote_path(name)
+                self.SetStatusText(_("Создание папки..."))
+                accessible_helper.speak(_("Создание папки..."))
+
+                def worker():
+                    try:
+                        _, stderr, code = run_rclone_full(["mkdir", target], timeout=120)
+                    except Exception as ex:
+                        stderr, code = str(ex), -1
+
+                    def done():
+                        if self.IsBeingDeleted():
+                            return
+                        if code == 0:
+                            txt = f"{_('Папка создана')}: {name}"
+                            self.SetStatusText(txt)
+                            accessible_helper.speak(txt)
+                            self.refresh_files()
+                            wx.CallLater(400, self.refresh_files)
+                        else:
+                            msg = f"{_('Не удалось создать папку')}: {stderr or 'rclone error'}"
+                            self.SetStatusText(msg)
+                            accessible_helper.speak(_("Не удалось создать папку"))
+                            wx.MessageBox(msg, _("Ошибка"), wx.OK | wx.ICON_ERROR, parent=self)
+
+                    wx.CallAfter(done)
+
+                threading.Thread(target=worker, daemon=True).start()
         d.Destroy()
 
 
