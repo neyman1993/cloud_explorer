@@ -1,15 +1,5 @@
 msgid ""
-msgstr ""
-"Project-Id-Version: cloud_explorer\n"
-"POT-Creation-Date: \n"
-"PO-Revision-Date: \n"
-"Last-Translator: \n"
-"Language-Team: \n"
-"Language: tr\n"
-"MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=UTF-8\n"
-"Content-Transfer-Encoding: 8bit\n"
-"X-Generator: Poedit 3.4.4\n"
+msgstr "Project-Id-Version: cloud_explorer\nPOT-Creation-Date: \nPO-Revision-Date: \nLast-Translator: \nLanguage-Team: \nLanguage: tr\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nX-Generator: Poedit 3.4.4\n"
 
 msgid "Cloud Explorer"
 msgstr "Cloud Explorer"
@@ -269,12 +259,8 @@ msgstr "Diski sil"
 msgid "Заполните имя диска, логин и пароль."
 msgstr "Disk adı, giriş ve parolayı doldurun."
 
-msgid ""
-"Диск с таким именем уже есть.\n"
-"Измените имя или нажмите Отмена."
-msgstr ""
-"Bu ada sahip bir disk zaten var.\n"
-"Adı değiştirin ya da İptal'e basın."
+msgid "Диск с таким именем уже есть.\nИзмените имя или нажмите Отмена."
+msgstr "Bu ada sahip bir disk zaten var.\nAdı değiştirin ya da İptal'e basın."
 
 msgid "Не удалось добавить Mail.ru"
 msgstr "Mail.ru eklenemedi"
@@ -285,12 +271,8 @@ msgstr "kullanıcı  adınızı ve  parolanızı   yazın."
 msgid "Mega успешно добавлен."
 msgstr "Mega başarıyla eklendi."
 
-msgid ""
-"Не удалось войти в Mega.\n"
-"Проверьте логин и пароль."
-msgstr ""
-"Mega'ya giriş yapılamadı.\n"
-"Kullanıcı adınını  ve parolayı kontrol edin."
+msgid "Не удалось войти в Mega.\nПроверьте логин и пароль."
+msgstr "Mega'ya giriş yapılamadı.\nKullanıcı adınını  ve parolayı kontrol edin."
 
 msgid "Введите имя диска."
 msgstr "Disk adını girin."
@@ -379,12 +361,8 @@ msgstr "Yüklenecek klasörü seçin"
 msgid "Загрузка папки"
 msgstr "Klasör yükleniyor"
 
-msgid ""
-"Для применения языка требуется перезапуск программы.\n"
-"Перезапустить сейчас?"
-msgstr ""
-"Dilin uygulanması için programın yeniden başlatılması gerekiyor.\n"
-"Şimdi yeniden başlatılsın mı?"
+msgid "Для применения языка требуется перезапуск программы.\nПерезапустить сейчас?"
+msgstr "Dilin uygulanması için programın yeniden başlatılması gerekiyor.\nŞimdi yeniden başlatılsın mı?"
 
 msgid "Смена языка"
 msgstr "Dil değişimi"
@@ -411,13 +389,13 @@ msgid "Авторизация обновлена"
 msgstr "Yetkilendirme güncellendi"
 
 msgid "Буква диска уже занята"
-msgstr "Sürücü harfi zaten kullanımda"
+msgstr "Disk harfi zaten kullanımda"
 
 msgid "В файле не найдено облачных дисков."
-msgstr "Dosyada bulut sürücüsü bulunamadı."
+msgstr "Dosyada bulut diski bulunamadı."
 
 msgid "Выберите букву диска для"
-msgstr "Şunun için bir sürücü harfi seçin:"
+msgstr "Şunun için bir disk harfi seçin:"
 
 msgid "Выберите облачный сервис"
 msgstr "Bulut servisi seçin"
@@ -435,25 +413,25 @@ msgid "Вырезать"
 msgstr "Kes"
 
 msgid "Диск"
-msgstr "Sürücü"
+msgstr "Disk"
 
 msgid "Диск (Mount)"
 msgstr "Yerel disk"
 
 msgid "Диск добавлен"
-msgstr "Sürücü eklendi"
+msgstr "Disk eklendi"
 
 msgid "Диск отключён"
-msgstr "Sürücü ayrıldı"
+msgstr "Disk bağlantısı kesildi"
 
 msgid "Диск подключён"
-msgstr "Sürücü bağlandı"
+msgstr "Disk bağlandı"
 
 msgid "Диск с таким именем уже есть."
-msgstr "Bu adda bir sürücü zaten var."
+msgstr "Bu adda bir disk zaten var."
 
 msgid "Для отображения облаков как дисков в «Этот компьютер» требуется драйвер WinFsp.\n\nСкачать и запустить установку WinFsp сейчас?"
-msgstr "Bulutların 'Bu Bilgisayar' içinde sürücü olarak görünmesi için WinFsp sürücüsü gereklidir.\n\nWinFsp yükleyicisi şimdi indirilip çalıştırılsın mı?"
+msgstr "Bulutların 'Bu Bilgisayar' içinde yerel disk olarak görünmesi için WinFsp sürücüsü gereklidir.\n\nWinFsp yükleyicisi şimdi indirilip çalıştırılsın mı?"
 
 msgid "Доступна новая версия rclone"
 msgstr "Yeni bir rclone sürümü mevcut"
@@ -477,13 +455,13 @@ msgid "Импорт rclone.conf"
 msgstr "rclone.conf içe aktar"
 
 msgid "Импортировано дисков"
-msgstr "İçe aktarılan sürücüler"
+msgstr "İçe aktarılan diskler"
 
 msgid "Имя диска не должно содержать пробелы."
-msgstr "Sürücü adı boşluk içermemelidir."
+msgstr "Disk adı boşluk içermemelidir."
 
 msgid "Имя диска не должно содержать символы : / \\ * ? \" < > |"
-msgstr "Sürücü adı : / \\ * ? \" < > | karakterlerini içermemelidir"
+msgstr "Disk adı : / \\ * ? \" < > | karakterlerini içermemelidir"
 
 msgid "Консоль rclone..."
 msgstr "rclone konsolu..."
@@ -495,7 +473,7 @@ msgid "Не найден MSI-установщик WinFsp в последнем �
 msgstr "Son sürümde WinFsp MSI yükleyicisi bulunamadı."
 
 msgid "Не удалось добавить диск"
-msgstr "Sürücü eklenemedi"
+msgstr "Disk eklenemedi"
 
 msgid "Не удалось запустить установщик WinFsp"
 msgstr "WinFsp yükleyicisi başlatılamadı"
@@ -510,16 +488,16 @@ msgid "Не удалось определить версию rclone."
 msgstr "rclone sürümü belirlenemedi."
 
 msgid "Не удалось подключить диск"
-msgstr "Sürücü bağlanamadı"
+msgstr "Disk bağlanamadı"
 
 msgid "Не удалось подключить диск."
-msgstr "Sürücü bağlanamadı."
+msgstr "Disk bağlanamadı."
 
 msgid "Не удалось получить список сервисов из rclone."
 msgstr "rclone üzerinden servis listesi alınamadı."
 
 msgid "Не удалось проверить доступ к диску после авторизации."
-msgstr "Yetkilendirmeden sonra sürücü erişimi doğrulanamadı."
+msgstr "Yetkilendirmeden sonra disk erişimi doğrulanamadı."
 
 msgid "Не удалось проверить обновление rclone."
 msgstr "rclone güncellemesi kontrol edilemedi."
@@ -537,16 +515,16 @@ msgid "Не удалось создать папку"
 msgstr "Klasör oluşturulamadı"
 
 msgid "Недопустимое имя диска."
-msgstr "Geçersiz sürücü adı."
+msgstr "Geçersiz disk adı."
 
 msgid "Нет подключённых облаков. Откройте Управление аккаунтами."
 msgstr "Bağlı bulut yok. Hesap yönetimini açın."
 
 msgid "Нет свободных букв дисков в системе."
-msgstr "Sistemde boş sürücü harfi yok."
+msgstr "Sistemde boş disk harfi yok."
 
 msgid "Новое имя диска:"
-msgstr "Yeni sürücü adı:"
+msgstr "Yeni disk adı:"
 
 msgid "Обновить"
 msgstr "Yenile"
@@ -564,10 +542,10 @@ msgid "Объектов"
 msgstr "Öğe"
 
 msgid "Отключение диска"
-msgstr "Sürücüyü ayır"
+msgstr "Disk bağlantısını kes"
 
 msgid "Отключить этот диск?"
-msgstr "Bu sürücü ayrılsın mı?"
+msgstr "Bu diskin bağlantısı kesilsin mi?"
 
 msgid "Открыт браузер для авторизации..."
 msgstr "Yetkilendirme için tarayıcı açıldı..."
@@ -579,7 +557,7 @@ msgid "Ошибка передачи"
 msgstr "Transfer hatası"
 
 msgid "Ошибка подключения диска"
-msgstr "Sürücü bağlama hatası"
+msgstr "Disk bağlama hatası"
 
 msgid "Ошибка скачивания WinFsp"
 msgstr "WinFsp indirme hatası"
@@ -600,13 +578,13 @@ msgid "Передача отменена"
 msgstr "Transfer iptal edildi"
 
 msgid "Подключение диска"
-msgstr "Sürücü bağlanıyor"
+msgstr "Disk bağlanıyor"
 
 msgid "Подключить как диск"
-msgstr "Sürücü olarak bağla"
+msgstr "Yerel disk olarak bağla"
 
 msgid "Подключить как диск..."
-msgstr "Sürücü olarak bağla..."
+msgstr "Yerel disk olarak bağla..."
 
 msgid "Поиск остановлен"
 msgstr "Arama durduruldu"
@@ -639,7 +617,7 @@ msgid "Текущая версия"
 msgstr "Mevcut sürüm"
 
 msgid "Теперь диск доступен в «Этот компьютер»."
-msgstr "Sürücü artık 'Bu Bilgisayar' içinde kullanılabilir."
+msgstr "Disk artık 'Bu Bilgisayar' içinde kullanılabilir."
 
 msgid "Требуется WinFsp"
 msgstr "WinFsp Gerekli"
@@ -660,7 +638,7 @@ msgid "Установщик WinFsp запущен. Завершите устан
 msgstr "WinFsp yükleyicisi başlatıldı. Kurulumu tamamlayın ve bağlamayı tekrar deneyin."
 
 msgid "Этот диск уже подключён."
-msgstr "Bu sürücü zaten bağlı."
+msgstr "Bu disk zaten bağlı."
 
 msgid "не поддерживается"
 msgstr "desteklenmiyor"
@@ -678,7 +656,7 @@ msgid "Авторизация отменена"
 msgstr "Yetkilendirme iptal edildi"
 
 msgid "Выберите букву локального диска для"
-msgstr "Şunun için yerel sürücü harfi seçin:"
+msgstr "Şunun için yerel disk harfi seçin:"
 
 msgid "Завершите вход в открывшемся окне браузера..."
 msgstr "Açılan tarayıcı penceresinde oturum açmayı tamamlayın..."
@@ -690,7 +668,7 @@ msgid "Запускать вместе с Windows"
 msgstr "Windows ile başlat"
 
 msgid "Имя диска (оставьте пустым — подставится сервис и логин):"
-msgstr "Sürücü adı (servis ve kullanıcı adı için boş bırakın):"
+msgstr "Disk adı (servis ve kullanıcı adı için boş bırakın):"
 
 msgid "Локальный диск"
 msgstr "Yerel disk"
@@ -699,7 +677,7 @@ msgid "Не удалось сохранить данные авторизаци�
 msgstr "Yetkilendirme verileri kaydedilemedi."
 
 msgid "Оставьте имя диска пустым, чтобы подставились сервис и логин."
-msgstr "Servis ve kullanıcı adının otomatik kullanılması için sürücü adını boş bırakın."
+msgstr "Servis ve kullanıcı adının otomatik kullanılması için disk adını boş bırakın."
 
 msgid "Подключить как локальный диск"
 msgstr "Yerel disk olarak bağla"
@@ -732,7 +710,7 @@ msgid "Драйвер WinFsp не установлен."
 msgstr "WinFsp sürücüsü yüklü değil."
 
 msgid "Драйвер WinFsp не установлен.\nОн нужен только для подключения облаков как локальных дисков."
-msgstr "WinFsp sürücüsü yüklü değil.\nYalnızca bulutları yerel sürücü olarak bağlamak için gereklidir."
+msgstr "WinFsp sürücüsü yüklü değil.\nYalnızca bulutları yerel disk olarak bağlamak için gereklidir."
 
 msgid "Драйвер WinFsp установлен"
 msgstr "WinFsp sürücüsü yüklü"
@@ -747,10 +725,10 @@ msgid "Обновление WinFsp"
 msgstr "WinFsp Güncellemesi"
 
 msgid "Отключить все смонтированные диски и удалить драйвер WinFsp из Windows?"
-msgstr "Bağlı tüm sürücüleri ayırıp WinFsp sürücüsünü Windows'tan kaldırmak istiyor musunuz?"
+msgstr "Bağlı tüm disklerin bağlantısını kesip WinFsp sürücüsünü Windows'tan kaldırmak istiyor musunuz?"
 
 msgid "Отключить локальный диск"
-msgstr "Yerel diski ayır"
+msgstr "Yerel disk bağlantısını kes"
 
 msgid "Проверить обновление"
 msgstr "Güncellemeyi kontrol et"
@@ -970,3 +948,10 @@ msgstr "Klasör oluşturuluyor..."
 
 msgid "Папка создана"
 msgstr "Klasör oluşturuldu"
+
+msgid "Облака"
+msgstr "Bulutlar"
+
+msgid "Диск '{name}' сейчас подключён как {letter}:.\n\nОтключить этот диск?"
+msgstr "'{name}' diski şu anda {letter}: harfiyle bağlı.\n\nBu diskin bağlantısı kesilsin mi?"
+

@@ -1,13 +1,16 @@
+import base64
 import ctypes
 import json
 import os
 import re
+import socket
 import subprocess
 import sys
 import tempfile
 import threading
 import time
 import urllib.request
+import uuid
 import wx
 
 import accessible_helper
@@ -491,6 +494,10 @@ class MountManager:
         except Exception:
             pass
 
+        rc_port = self._pick_free_port()
+        rc_user = "ce"
+        rc_pass = uuid.uuid4().hex
+
         cmd = [
             RCLONE_EXE,
             "--config", CONF_PATH,
@@ -498,7 +505,12 @@ class MountManager:
             f"{remote_name}:",
             f"{drive_letter}:",
             "--vfs-cache-mode", "full",
+            "--dir-cache-time", "10s",
             "--volname", remote_name,
+            "--rc",
+            "--rc-addr", f"127.0.0.1:{rc_port}",
+            "--rc-user", rc_user,
+            "--rc-pass", rc_pass,
             "--log-level", "ERROR",
             "--log-file", mount_log,
         ]
@@ -516,6 +528,14 @@ class MountManager:
             logger.log(f"Mount Popen error: {ex}")
             return False, str(ex)
 
+        mount_entry = {
+            "letter": drive_letter,
+            "proc": proc,
+            "rc_port": rc_port,
+            "rc_user": rc_user,
+            "rc_pass": rc_pass,
+        }
+
         for _i in range(30):
             if proc.poll() is not None:
                 err_txt = ""
@@ -529,17 +549,98 @@ class MountManager:
                 return False, (err_txt or _("Не удалось подключить диск."))
             if os.path.exists(f"{drive_letter}:\\"):
                 with self._lock:
-                    self._mounts[remote_name] = {"letter": drive_letter, "proc": proc}
+                    self._mounts[remote_name] = mount_entry
                     snapshot = dict(self._mounts)
                 _write_mounts_state(snapshot)
                 return True, f"{remote_name} -> {drive_letter}:"
             time.sleep(0.2)
 
         with self._lock:
-            self._mounts[remote_name] = {"letter": drive_letter, "proc": proc}
+            self._mounts[remote_name] = mount_entry
             snapshot = dict(self._mounts)
         _write_mounts_state(snapshot)
         return True, f"{remote_name} -> {drive_letter}:"
+
+    @staticmethod
+    def _pick_free_port():
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            s.bind(("127.0.0.1", 0))
+            return int(s.getsockname()[1])
+        finally:
+            s.close()
+
+    @staticmethod
+    def _rc_post(port, user, password, endpoint, payload):
+        auth = base64.b64encode(f"{user}:{password}".encode("utf-8")).decode("ascii")
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{port}/{endpoint}",
+            data=json.dumps(payload or {}).encode("utf-8"),
+            headers={
+                "Authorization": f"Basic {auth}",
+                "Content-Type": "application/json",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=3) as resp:
+            return resp.read()
+
+    @staticmethod
+    def _notify_explorer(win_path):
+        if os.name != "nt" or not win_path:
+            return
+        try:
+            SHCNE_UPDATEDIR = 0x00001000
+            SHCNF_PATHW = 0x0005
+            ctypes.windll.shell32.SHChangeNotify(SHCNE_UPDATEDIR, SHCNF_PATHW, win_path, None)
+        except Exception:
+            pass
+
+    def invalidate_cache(self, remote_name, rel_dir=""):
+        remote_name = (remote_name or "").strip().rstrip(":")
+        if not remote_name:
+            return False
+        with self._lock:
+            info = self._mounts.get(remote_name)
+        if not info or info["proc"].poll() is not None:
+            return False
+
+        clean_dir = (rel_dir or "").replace("\\", "/").strip("/")
+        port = info.get("rc_port")
+        user = info.get("rc_user", "")
+        pw = info.get("rc_pass", "")
+        letter = info.get("letter", "")
+        if not port:
+            return False
+
+        ok = False
+        try:
+            if clean_dir:
+                self._rc_post(port, user, pw, "vfs/forget", {"dir": clean_dir})
+            self._rc_post(port, user, pw, "vfs/forget", {})
+            refresh_payload = {"dir": clean_dir, "recursive": "false"} if clean_dir else {"recursive": "false"}
+            self._rc_post(port, user, pw, "vfs/refresh", refresh_payload)
+            ok = True
+        except Exception as ex:
+            logger.log(f"VFS cache refresh skipped ({remote_name}): {ex}")
+
+        if letter:
+            win_sub = clean_dir.replace("/", "\\")
+            win_path = f"{letter}:\\{win_sub}" if win_sub else f"{letter}:\\"
+            self._notify_explorer(win_path)
+            if win_sub:
+                self._notify_explorer(f"{letter}:\\")
+        return ok
+
+    def invalidate_cache_async(self, remote_name, rel_dir=""):
+        remote_name = (remote_name or "").strip().rstrip(":")
+        if not remote_name:
+            return
+        with self._lock:
+            mounted = remote_name in self._mounts
+        if not mounted:
+            return
+        threading.Thread(target=self.invalidate_cache, args=(remote_name, rel_dir), daemon=True).start()
 
     def unmount_remote(self, remote_name):
         remote_name = remote_name.strip().rstrip(":")

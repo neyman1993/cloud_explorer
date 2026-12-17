@@ -942,6 +942,7 @@ class MainApp(wx.Frame):
         self._set_column(3, _("Изменён"), 160)
 
         self.update_trash_menu_state()
+        self.apply_hotkeys()
 
     def format_size(self, size_bytes):
         try:
@@ -1530,6 +1531,11 @@ class MainApp(wx.Frame):
                     self.SetStatusText(_("Удалено"))
                     accessible_helper.speak(_("Удалено"))
 
+                for it in deleted_ok:
+                    rem = self.item_remote(it)
+                    pdir = "/".join(self.item_rel_path(it).split("/")[:-1]).strip("/")
+                    self.mount_manager.invalidate_cache_async(rem, pdir)
+
                 if callable(refresh_callback):
                     refresh_callback(None)
                 else:
@@ -1578,6 +1584,7 @@ class MainApp(wx.Frame):
                             txt = f"{_('Переименовано в')} {new_name}"
                             self.SetStatusText(txt)
                             accessible_helper.speak(txt)
+                            self.mount_manager.invalidate_cache_async(self.item_remote(item), rel_dir)
                             if callable(refresh_callback):
                                 refresh_callback(None)
                             else:
@@ -1614,9 +1621,15 @@ class MainApp(wx.Frame):
                     src_path = self.item_remote_path(item)
                     if src_path == dst_target:
                         continue
+                    dst_rem, _, dst_rel = dst.partition(":")
+                    src_rem = self.item_remote(item)
+                    src_dir = "/".join(self.item_rel_path(item).split("/")[:-1]).strip("/")
                     args = [RCLONE_EXE, "--config", CONF_PATH, op, src_path, dst_target]
 
-                    def after():
+                    def after(d_rem=dst_rem, d_dir=dst_rel.strip("/"), s_rem=src_rem, s_dir=src_dir, is_move=(mode == "move")):
+                        self.mount_manager.invalidate_cache_async(d_rem, d_dir)
+                        if is_move:
+                            self.mount_manager.invalidate_cache_async(s_rem, s_dir)
                         if callable(refresh_callback):
                             refresh_callback(None)
                         else:
@@ -1770,7 +1783,17 @@ class MainApp(wx.Frame):
                 op = "copyto" if mode == "copy" else "moveto"
 
             args = [RCLONE_EXE, "--config", CONF_PATH, op, src, dst]
-            self.create_transfer_dialog(f"{_('Передача')}: {name}", args)
+            dst_rem = self.cur_rem
+            dst_dir = self.cur_path
+            src_rem, _, src_rel = src.partition(":")
+            src_dir = "/".join(src_rel.strip("/").split("/")[:-1]).strip("/")
+
+            def after_paste(d_rem=dst_rem, d_dir=dst_dir, s_rem=src_rem, s_dir=src_dir, is_move=(mode == "move")):
+                self.mount_manager.invalidate_cache_async(d_rem, d_dir)
+                if is_move:
+                    self.mount_manager.invalidate_cache_async(s_rem, s_dir)
+
+            self.create_transfer_dialog(f"{_('Передача')}: {name}", args, on_finish_callback=after_paste)
 
         if mode == "move":
             self.clipboard_entry = None
@@ -1783,6 +1806,12 @@ class MainApp(wx.Frame):
 
         remote_dir = self.get_current_remote_dir()
         started = False
+
+        target_rem = self.cur_rem
+        target_dir = self.cur_path
+
+        def after_upload(rem=target_rem, rel=target_dir):
+            self.mount_manager.invalidate_cache_async(rem, rel)
 
         for local_path in paths:
             base_name = os.path.basename(local_path.rstrip("\\/"))
@@ -1798,7 +1827,7 @@ class MainApp(wx.Frame):
                     local_path,
                     self.build_remote_path(base_name)
                 ]
-                self.create_transfer_dialog(f"{_('Загрузка папки')}: {base_name}", args)
+                self.create_transfer_dialog(f"{_('Загрузка папки')}: {base_name}", args, on_finish_callback=after_upload)
             else:
                 args = [
                     RCLONE_EXE,
@@ -1808,7 +1837,7 @@ class MainApp(wx.Frame):
                     local_path,
                     remote_dir
                 ]
-                self.create_transfer_dialog(f"{_('Загрузка')}: {base_name}", args)
+                self.create_transfer_dialog(f"{_('Загрузка')}: {base_name}", args, on_finish_callback=after_upload)
             started = True
 
         return started
@@ -1872,6 +1901,7 @@ class MainApp(wx.Frame):
                 if code == 0:
                     self.SetStatusText(done_text)
                     accessible_helper.speak(done_text)
+                    self.mount_manager.invalidate_cache_async(rem, "")
                 else:
                     detail = stderr or "rclone error"
                     msg = f"{_('Не удалось очистить корзину')}: {detail}"
@@ -2204,6 +2234,9 @@ class MainApp(wx.Frame):
                         subprocess.Popen([sys.executable] + sys.argv)
                     self.Destroy()
                     return
+                reload_translations()
+                self.refresh_ui_texts()
+                self.refresh_remotes()
             else:
                 reload_translations()
                 self.refresh_ui_texts()
@@ -2324,7 +2357,10 @@ class MainApp(wx.Frame):
 
         if mounted_letter:
             res = wx.MessageBox(
-                f"{_('Диск')} '{remote_name}' {_('сейчас подключён как')} {mounted_letter}:.\n\n{_('Отключить этот диск?')}",
+                _("Диск '{name}' сейчас подключён как {letter}:.\n\nОтключить этот диск?").format(
+                    name=remote_name,
+                    letter=mounted_letter,
+                ),
                 _("Отключение диска"),
                 wx.YES_NO | wx.ICON_QUESTION,
                 parent=win,
@@ -2427,6 +2463,9 @@ class MainApp(wx.Frame):
                 self.SetStatusText(_("Создание папки..."))
                 accessible_helper.speak(_("Создание папки..."))
 
+                parent_rel = self.cur_path
+                target_rem = self.cur_rem
+
                 def worker():
                     try:
                         _, stderr, code = run_rclone_full(["mkdir", target], timeout=120)
@@ -2440,6 +2479,7 @@ class MainApp(wx.Frame):
                             txt = f"{_('Папка создана')}: {name}"
                             self.SetStatusText(txt)
                             accessible_helper.speak(txt)
+                            self.mount_manager.invalidate_cache_async(target_rem, parent_rel)
                             self.refresh_files()
                             wx.CallLater(400, self.refresh_files)
                         else:

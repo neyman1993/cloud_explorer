@@ -1,20 +1,17 @@
 [lang:ru]
-• Исправлена ошибка запуска обновления [WinError 740] для установленной версии (автоматический запрос прав администратора через UAC).
-• Добавлено окно прогресса загрузки обновления (проценты, объём в МБ, отмена, озвучивание NVDA) и запрос на перезапуск после загрузки с автоматическим запуском новой версии.
-• Исправлены пути к файлам и папкам во вложенных каталогах — удаление, переименование, копирование, перемещение, скачивание и получение ссылки работают во всех папках.
-• Автоматическое обновление списка файлов сразу после удаления, переименования, создания папки, копирования, перемещения и загрузки.
-• Исправлено обновление rclone.exe в Program Files и улучшена очистка корзины с озвучиванием результата.
+• Исправлено переключение языка интерфейса (включая турецкий) в установленной версии программы в Program Files.
+• Добавлено автоматическое обновление кеша смонтированных дисков: загруженные, созданные, переименованные, перемещённые и удалённые файлы сразу видны на подключённом диске без перезапуска программы.
+• Улучшен турецкий перевод: слово «диск» отделено от слова «драйвер» и обновлены формулировки отключения дисков («Yerel disk bağlantısını kes»).
+• Полностью обновлена справка (ru / en / tr) в соответствии с текущими меню и горячими клавишами, а также сохранены пользовательские клавиши при обновлении интерфейса.
 
 [lang:en]
-• Fixed update launch error [WinError 740] for installed builds (proper UAC elevation handling).
-• Added update download progress dialog (percentage, MB downloaded, cancel button, NVDA announcements) and a restart prompt that automatically launches the updated version.
-• Fixed file and folder path resolution inside subfolders so deleting, renaming, copying, moving, downloading, and sharing links work at any folder depth.
-• Automatic file list refresh immediately after deleting, renaming, creating folders, copying, moving, or uploading items.
-• Fixed rclone.exe self-update in Program Files and improved trash cleanup announcements.
+• Fixed interface language switching (including Turkish) in the installed build under Program Files.
+• Added automatic cache refresh for mounted local drives: uploaded, created, renamed, moved, and deleted files now appear immediately on the mounted drive without restarting the app.
+• Improved Turkish translation terminology (using "disk" consistently instead of "sürücü" for cloud/mounted drives).
+• Updated all help files (ru / en / tr) to match current menus and shortcuts, and preserved custom hotkeys when refreshing UI texts.
 
 [lang:tr]
-• Kurulumlu sürümde güncelleme başlatma hatası ([WinError 740]) düzeltildi (UAC yönetici yetkisi desteği).
-• Güncelleme indirme ilerleme penceresi (yüzde, indirilen MB, iptal düğmesi, NVDA sesli bildirimi) ve indirme sonrası yeni sürümü otomatik başlatan yeniden başlatma onayı eklendi.
-• Alt klasörlerde dosya ve klasör yolları düzeltildi; silme, yeniden adlandırma, kopyalama, taşıma, indirme ve bağlantı kopyalama tüm klasörlerde sorunsuz çalışır.
-• Silme, yeniden adlandırma, klasör oluşturma, kopyalama, taşıma ve yükleme işlemlerinden hemen sonra dosya listesinin otomatik yenilenmesi.
-• Program Files içinde rclone.exe güncelleme hatası düzeltildi ve çöp kutusu temizleme bildirimleri iyileştirildi.
+• Program Files içinde kurulu sürümde arayüz dilinin (Türkçe dahil) değişmeme hatası düzeltildi.
+• Bağlı yerel diskler için otomatik önbellek yenileme eklendi: program üzerinden yüklenen, oluşturulan, yeniden adlandırılan, taşınan ve silinen dosyalar yeniden başlatmaya gerek kalmadan bağlı diskte hemen görünür.
+• Türkçe çeviri düzeltildi: bulut ve bağlı diskler için "sürücü" yerine tutarlı biçimde "disk" terimi ve "Yerel disk bağlantısını kes" ifadesi kullanıldı.
+• Tüm yardım dosyaları (ru / en / tr) güncel menülere ve kısayollara göre güncellendi ve arayüz yenilenirken özel kısayollar korundu.

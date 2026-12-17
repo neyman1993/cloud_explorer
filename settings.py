@@ -17,7 +17,7 @@ import zipfile
 import wx
 from cryptography.fernet import Fernet
 
-APP_VERSION = "1.1.1"
+APP_VERSION = "1.1.2"
 GITHUB_REPO = "neyman1993/cloud_explorer"
 
 
@@ -1349,11 +1349,11 @@ def _ensure_mo_for_language(lang):
         need_compile = True
     else:
         try:
-            need_compile = os.path.getmtime(po_path) > os.path.getmtime(mo_path)
+            need_compile = (os.path.getmtime(po_path) - os.path.getmtime(mo_path)) > 2.0
         except Exception:
-            need_compile = True
+            need_compile = False
 
-    if need_compile:
+    if need_compile and _is_dir_writable(os.path.dirname(mo_path)):
         messages = _parse_po(po_path)
         _compile_messages_to_mo(messages, mo_path)
 
@@ -1367,6 +1367,10 @@ def reload_translations():
 
     try:
         _ensure_mo_for_language(lang)
+    except Exception:
+        pass
+
+    try:
         _translator = gettext.translation(DOMAIN, LOCALE_DIR, languages=[lang], fallback=True)
     except Exception:
         _translator = gettext.NullTranslations()

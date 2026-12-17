@@ -8,7 +8,7 @@ class TreeDialog(wx.Dialog):
         
         v = wx.BoxSizer(wx.VERTICAL)
         self.tree = wx.TreeCtrl(self, style=wx.TR_HAS_BUTTONS | wx.TR_SINGLE)
-        self.root = self.tree.AddRoot("Облака")
+        self.root = self.tree.AddRoot(_("Облака"))
         
         v.Add(self.tree, 1, wx.EXPAND | wx.ALL, 10)
         
