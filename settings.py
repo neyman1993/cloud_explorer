@@ -17,7 +17,7 @@ import zipfile
 import wx
 from cryptography.fernet import Fernet
 
-APP_VERSION = "1.1.2"
+APP_VERSION = "1.1.3"
 GITHUB_REPO = "neyman1993/cloud_explorer"
 
 
@@ -51,6 +51,11 @@ MINIMIZE_TO_TRAY_KEY = "minimize_to_tray"
 HOTKEYS_KEY = "hotkeys"
 LICENSE_ACCEPTED_KEY = "license_accepted"
 MOUNTED_DRIVES_KEY = "mounted_drives"
+SORT_COL_KEY = "sort_col"
+SORT_REV_KEY = "sort_reverse"
+GOOGLE_CLIENT_ID_KEY = "google_client_id"
+GOOGLE_CLIENT_SECRET_KEY = "google_client_secret"
+LOGGING_KEY = "enable_logging"
 DOMAIN = "cloud_explorer"
 
 
@@ -894,6 +899,73 @@ def remove_mount_entry(remote_name):
         _save_cfg(cfg)
 
 
+def get_sort_settings():
+    cfg = _load_cfg()
+    if not cfg.has_section(APP_SECTION):
+        return 0, False
+    try:
+        col = int(cfg.get(APP_SECTION, SORT_COL_KEY, fallback="0").strip())
+    except Exception:
+        col = 0
+    if col not in (0, 1, 2, 3):
+        col = 0
+    rev_raw = cfg.get(APP_SECTION, SORT_REV_KEY, fallback="0").strip().lower()
+    return col, rev_raw in ("1", "true", "yes")
+
+
+def save_sort_settings(col, reverse):
+    cfg = _load_cfg()
+    if not cfg.has_section(APP_SECTION):
+        cfg.add_section(APP_SECTION)
+    safe_col = int(col) if col in (0, 1, 2, 3) else 0
+    cfg.set(APP_SECTION, SORT_COL_KEY, str(safe_col))
+    cfg.set(APP_SECTION, SORT_REV_KEY, "1" if reverse else "0")
+    _save_cfg(cfg)
+
+
+def get_google_oauth_creds():
+    cfg = _load_cfg()
+    if not cfg.has_section(APP_SECTION):
+        return "", ""
+    cid = cfg.get(APP_SECTION, GOOGLE_CLIENT_ID_KEY, fallback="").strip()
+    csec = cfg.get(APP_SECTION, GOOGLE_CLIENT_SECRET_KEY, fallback="").strip()
+    return cid, csec
+
+
+def save_google_oauth_creds(client_id, client_secret):
+    cid = (client_id or "").strip()
+    csec = (client_secret or "").strip()
+    if not cid or not csec:
+        return
+    cfg = _load_cfg()
+    if not cfg.has_section(APP_SECTION):
+        cfg.add_section(APP_SECTION)
+    cfg.set(APP_SECTION, GOOGLE_CLIENT_ID_KEY, cid)
+    cfg.set(APP_SECTION, GOOGLE_CLIENT_SECRET_KEY, csec)
+    _save_cfg(cfg)
+
+
+def get_logging_enabled():
+    cfg = _load_cfg()
+    if not cfg.has_section(APP_SECTION):
+        return False
+    val = cfg.get(APP_SECTION, LOGGING_KEY, fallback="0").strip().lower()
+    return val in ("1", "true", "yes")
+
+
+def save_logging_enabled(enabled):
+    cfg = _load_cfg()
+    if not cfg.has_section(APP_SECTION):
+        cfg.add_section(APP_SECTION)
+    cfg.set(APP_SECTION, LOGGING_KEY, "1" if enabled else "0")
+    _save_cfg(cfg)
+    try:
+        import logger
+        logger.set_logging_enabled(bool(enabled))
+    except Exception:
+        pass
+
+
 DEFAULT_HOTKEYS = {
     "minimize_tray": "Ctrl+M",
     "refresh": "F5",
@@ -907,6 +979,11 @@ DEFAULT_HOTKEYS = {
     "delete": "Delete",
     "link": "Ctrl+L",
     "props": "Alt+Enter",
+    "sort_name": "Ctrl+Shift+1",
+    "sort_size": "Ctrl+Shift+2",
+    "sort_type": "Ctrl+Shift+3",
+    "sort_date": "Ctrl+Shift+4",
+    "sort_order": "Ctrl+Shift+5",
     "q_total": "Ctrl+1",
     "q_used": "Ctrl+2",
     "q_free": "Ctrl+3",
@@ -929,6 +1006,11 @@ def get_hotkey_actions_meta():
         ("delete", _("Удалить")),
         ("link", _("Копировать публичную ссылку")),
         ("props", _("Свойства")),
+        ("sort_name", _("Сортировка по имени")),
+        ("sort_size", _("Сортировка по размеру")),
+        ("sort_type", _("Сортировка по типу")),
+        ("sort_date", _("Сортировка по дате изменения")),
+        ("sort_order", _("Изменить порядок сортировки")),
         ("q_total", _("Озвучить общий объём")),
         ("q_used", _("Озвучить занятое место")),
         ("q_free", _("Озвучить свободное место")),
@@ -1457,7 +1539,7 @@ class HotkeyCaptureDlg(wx.Dialog):
 
 class LanguageSettingsDlg(wx.Dialog):
     def __init__(self, parent, winfsp_callback=None):
-        super().__init__(parent, title=_("Настройки"), size=(540, 440), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        super().__init__(parent, title=_("Настройки"), size=(540, 495), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
 
         self.values = ["system", "ru", "en", "tr"]
         self.theme_values = ["system", "light", "dark"]
@@ -1508,10 +1590,19 @@ class LanguageSettingsDlg(wx.Dialog):
         self.chk_auto_update.SetValue(get_auto_update_enabled())
         v.Add(self.chk_auto_update, 0, wx.LEFT | wx.RIGHT | wx.TOP, 8)
 
+        self.chk_logging = wx.CheckBox(p_gen, label=_("Вести журнал работы (debug.log)"))
+        self.chk_logging.SetValue(get_logging_enabled())
+        v.Add(self.chk_logging, 0, wx.LEFT | wx.RIGHT | wx.TOP, 8)
+
+        h_tools = wx.BoxSizer(wx.HORIZONTAL)
         if callable(self.winfsp_callback):
             self.btn_winfsp = wx.Button(p_gen, label=_("Драйвер WinFsp (установить / удалить)..."))
             self.btn_winfsp.Bind(wx.EVT_BUTTON, lambda e: self.winfsp_callback())
-            v.Add(self.btn_winfsp, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 12)
+            h_tools.Add(self.btn_winfsp, 1, wx.RIGHT, 6)
+        self.btn_open_logs = wx.Button(p_gen, label=_("Открыть папку логов"))
+        self.btn_open_logs.Bind(wx.EVT_BUTTON, self.on_open_logs)
+        h_tools.Add(self.btn_open_logs, 0)
+        v.Add(h_tools, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 12)
 
         p_gen.SetSizer(v)
         self.notebook.AddPage(p_gen, _("Основные"))
@@ -1610,6 +1701,18 @@ class LanguageSettingsDlg(wx.Dialog):
 
     def get_auto_update(self):
         return bool(self.chk_auto_update.GetValue())
+
+    def get_logging_enabled(self):
+        return bool(self.chk_logging.GetValue())
+
+    def on_open_logs(self, e):
+        try:
+            import logger
+            d = logger.get_log_dir()
+            os.makedirs(d, exist_ok=True)
+            os.startfile(d)
+        except Exception as ex:
+            wx.MessageBox(str(ex), _("Ошибка"), wx.OK | wx.ICON_ERROR, parent=self)
 
     def get_hotkeys_map(self):
         return dict(self.hotkeys_map)

@@ -8,14 +8,28 @@
 <h2>Önemli güvenlik bilgisi</h2>
 <p>Program bulutlara bağlanmak için rclone kullanır. Erişim, rclone, yetkilendirme belirteçleri ve bulut servisinin kurallarına bağlıdır.</p>
 <p>rclone yapılandırma dosyası şifreli olarak <strong>rclone.dat</strong> içinde saklanır (geçerli Windows kullanıcı hesabınız için Windows DPAPI ile korunur). Çalışma sırasında geçici <strong>rclone.tmp</strong> dosyası oluşturulur. Bu dosyaları paylaşmayın.</p>
-<p>İlk çalıştırmada lisans sözleşmesi ("OLDUĞU GİBİ") sunulur.</p>
-<p>Başlangıçta program <strong>Cloud Explorer</strong> (GitHub üzerinden kurulumlu ve taşınabilir sürümler), <strong>rclone.exe</strong> ve yüklüyse <strong>WinFsp</strong> sürücüsü için güncellemeleri otomatik kontrol eder. Otomatik kontrolü <strong>Dosya → Ayarlar</strong> içinden kapatabilir veya <strong>Yardım</strong> menüsünden manuel olarak kontrol edebilirsiniz.</p>
+<p>İlk çalıştırmada lisans sözleşmesi ("OLDUĞU GİBİ") sunulur. Üçüncü taraf API anahtarlarının (kişisel Google Cloud Client ID / Client Secret ve Test users listesi dahil) yapılandırılması tamamen kullanıcının kendi sorumluluğunda ve riskiyle yapılır; geliştirici dış hesap ayarlarından, kotalardan veya kısıtlamalardan sorumlu değildir.</p>
+<p>Programın yalnızca tek bir kopyası çalışabilir (kurulumlu ve taşınabilir sürümler arasında ortak kilit): ikinci kez açıldığında mevcut pencere öne getirilir.</p>
+<p>Başlangıçta program <strong>Cloud Explorer</strong>, <strong>rclone.exe</strong> ve yüklüyse <strong>WinFsp</strong> sürücüsü için güncellemeleri otomatik kontrol eder. Otomatik kontrolü <strong>Dosya → Ayarlar</strong> içinden kapatabilir veya <strong>Yardım</strong> menüsünden manuel olarak kontrol edebilirsiniz.</p>
 
-<h2>Desteklenen servisler</h2>
+<h2>Desteklenen servisler ve Google Drive (Client ID / Test users)</h2>
 <p><strong>Dosya → Hesap yönetimi → Ekle</strong> penceresinde rclone tarafından desteklenen tüm bulut servislerinin aranabilir listesi (Mail.ru, Yandex Disk, Google Drive, Mega, OneDrive, Dropbox, pCloud, Box, Proton Drive, WebDAV, SFTP, FTP, S3 vb.) bulunur. Disk adını boş bırakırsanız servis adı ve kullanıcı adınız otomatik kullanılır.</p>
+<p><strong>Google Drive</strong> veya <strong>Google Photos</strong> varsayılan girişinde <code>403: rate_limit_exceeded</code> hatası alırsanız üç seçeneğiniz vardır:</p>
+<ul>
+<li>Google Cloud Console'da kendi <strong>Client ID</strong> ve <strong>Client Secret</strong> anahtarlarınızı oluşturun (dikkatle ve kendi sorumluluğunuzda yapın): yetkilendirme penceresindeki düğmelerle Google Cloud Console'u açın → <em>No project selected → New Project</em> → <em>APIs &amp; Services → Library</em> bölümünden <em>Google Drive API</em> (<em>enable this API</em>) etkinleştirin → <em>OAuth consent screen → Get started</em> içinde <em>External</em> seçip tamamlayın (<em>Create</em>) → <em>Create OAuth client</em> (<em>Desktop app</em>) → <em>Download JSON</em> ile indirip programda <strong>client_secret.json dosyasından yükle...</strong> düğmesiyle seçin. Girilen anahtarlar sonraki Google hesapları için hatırlanır.</li>
+<li><strong>Testing modu için zorunlu:</strong> sol menüden <em>Audience → Test users → Add users</em> açarak bağlayacağınız tüm Gmail adreslerini ekleyin (Testing modunda belirteç 7 günde bir Yeniden yetkilendir ile güncellenmelidir).</li>
+<li>İstemezseniz Google'ın ortak rclone istemcisi sınırını sıfırlaması için birkaç saat veya 24 saat bekleyebilir ya da şimdilik Google hesabı eklemeden diğer bulutları kullanabilirsiniz.</li>
+</ul>
 
-<h2>Ana pencere</h2>
-<p>Üstte bulut seçimi, altta geçerli yol ve dosya listesi (Ad, Boyut, Tür, Değiştirilme) bulunur. Sütun başlıklarına tıklayarak sıralama yapılabilir (klasörler her zaman üstte kalır). Çoklu seçim ve Windows Gezgini'nden sürükle-bırak (Drag &amp; Drop) desteklenir.</p>
+<h2>Ana pencere ve menüler</h2>
+<p>Üstte bulut seçimi, altta geçerli yol ve dosya listesi (Ad, Boyut, Tür, Değiştirilme) bulunur. Sütun başlıklarına tıklayarak sıralama yapılabilir (klasörler her zaman üstte kalır) ve sıralama ayarı kaydedilir.</p>
+<p>Üst menü üç bölüme ayrılmıştır:</p>
+<ul>
+<li><strong>Dosya</strong> — hesap yönetimi, dosya/klasör yükleme, klasör oluşturma, arama, çöp kutusunu temizleme, ayarlar, sistem tepsisine küçültme ve çıkış.</li>
+<li><strong>Görünüm</strong> — <strong>Sıralama</strong> alt menüsü (ada, boyuta, türe, tarihe göre; artan/azalan), <strong>Disk alanı</strong> alt menüsü, yenileme ve aktarım pencerelerini gösterme.</li>
+<li><strong>Yardım</strong> — yardım, program ve rclone güncellemelerini kontrol et, hakkında.</li>
+</ul>
+<p>Çoklu seçim ve Windows Gezgini'nden sürükle-bırak (Drag &amp; Drop) desteklenir.</p>
 
 <h2>Varsayılan kısayol tuşları</h2>
 <p>Tüm kısayol tuşlarını <strong>Dosya → Ayarlar → Kısayol tuşları</strong> sekmesinden değiştirebilirsiniz.</p>
@@ -34,6 +48,8 @@
 <li><strong>Ctrl+D</strong> — seçili öğeleri indir.</li>
 <li><strong>Ctrl+L</strong> — bulut ve rclone destekliyorsa genel bağlantı kopyala.</li>
 <li><strong>Ctrl+Shift+N</strong> — yeni klasör oluştur.</li>
+<li><strong>Ctrl+Shift+1 / 2 / 3 / 4</strong> — ada / boyuta / türe / tarihe göre sırala (tekrar basınca yön değişir).</li>
+<li><strong>Ctrl+Shift+5</strong> — sıralama yönünü değiştir (artan / azalan).</li>
 <li><strong>Ctrl+1</strong> — toplam alanı seslendir.</li>
 <li><strong>Ctrl+2</strong> — kullanılan alanı seslendir.</li>
 <li><strong>Ctrl+3</strong> — boş alanı seslendir.</li>
@@ -68,5 +84,6 @@
 <li><strong>Yardım</strong> menüsünden program ve rclone güncellemelerini kontrol edin.</li>
 <li><strong>Dosya → Hesap yönetimi</strong> içinden <strong>Yeniden yetkilendir</strong> seçeneğini kullanın.</li>
 <li><strong>rclone.exe</strong> dosyasının programın yanındaki <strong>lib</strong> klasöründe olduğundan emin olun.</li>
+<li>Başlatma veya disk bağlama hatası oluşursa günlük klasöründeki <strong>error.log</strong> dosyasına bakın (günlük kapalı olsa bile otomatik oluşturulur); ayrıntılı günlük için <strong>Dosya → Ayarlar</strong> içinden <strong>Çalışma günlüğünü etkinleştir (debug.log)</strong> seçeneğini açıp <strong>Günlük klasörünü aç</strong> düğmesini kullanabilirsiniz.</li>
 </ul>
 </body></html>

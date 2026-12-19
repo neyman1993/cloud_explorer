@@ -6,6 +6,7 @@ import json
 import configparser
 import tempfile
 import urllib.request
+import webbrowser
 import logger
 import accessible_helper
 from settings import (
@@ -23,6 +24,8 @@ from settings import (
     sync_remote_order_with_existing,
     save_remote_order,
     get_remote_order,
+    get_google_oauth_creds,
+    save_google_oauth_creds,
     _,
 )
 
@@ -30,6 +33,9 @@ from settings import (
 YANDEX_FORCE_AUTH_URL = "https://oauth.yandex.com/authorize?force_confirm=yes"
 GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/auth?prompt=select_account"
 ONEDRIVE_AUTH_URL = "https://login.microsoftonline.com/common/oauth2/v2.0/authorize?prompt=select_account"
+GOOGLE_OAUTH_PROVIDERS = ("drive", "google photos")
+GOOGLE_CONSOLE_CREDENTIALS_URL = "https://console.cloud.google.com/apis/credentials"
+RCLONE_DRIVE_CLIENT_ID_DOC_URL = "https://rclone.org/drive/#making-your-own-client-id"
 
 POPULAR_PROVIDERS = [
     "mailru",
@@ -290,20 +296,112 @@ class MegaDlg(wx.Dialog):
         apply_theme(self)
 
 
-class OAuthNameDlg(wx.Dialog):
-    def __init__(self, parent, backend_label):
-        super().__init__(parent, title=f"{_('Добавить')}: {backend_label}", size=(440, 190))
+def parse_google_client_secret_json(json_path):
+    """Извлекает (client_id, client_secret) из файла client_secret_*.json от Google Cloud."""
+    with open(json_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    if not isinstance(data, dict):
+        raise ValueError("Invalid JSON structure")
+    section = data.get("installed") or data.get("web") or data
+    if not isinstance(section, dict):
+        raise ValueError("Missing OAuth client section")
+    cid = str(section.get("client_id") or "").strip()
+    csec = str(section.get("client_secret") or "").strip()
+    if not cid or not csec:
+        raise ValueError("client_id or client_secret not found")
+    return cid, csec
 
+
+class OAuthNameDlg(wx.Dialog):
+    def __init__(
+        self,
+        parent,
+        backend_label,
+        backend_type="",
+        allow_name_edit=True,
+        initial_name="",
+        initial_client_id="",
+        initial_client_secret="",
+    ):
+        is_google = backend_type in GOOGLE_OAUTH_PROVIDERS
+        title = f"{_('Добавить')}: {backend_label}" if allow_name_edit else f"{_('Переавторизовать')}: {initial_name}"
+        size = (590, 560) if is_google else (440, 190)
+        style = (wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER) if is_google else wx.DEFAULT_DIALOG_STYLE
+        super().__init__(parent, title=title, size=size, style=style)
+
+        self.is_google = is_google
+        self.allow_name_edit = allow_name_edit
         v = wx.BoxSizer(wx.VERTICAL)
 
-        v.Add(
-            wx.StaticText(self, label=_("Имя диска (оставьте пустым — подставится сервис и логин):")),
-            0,
-            wx.LEFT | wx.RIGHT | wx.TOP,
-            10,
-        )
-        self.name = wx.TextCtrl(self, value="")
-        v.Add(self.name, 0, wx.EXPAND | wx.ALL, 10)
+        if allow_name_edit:
+            v.Add(
+                wx.StaticText(self, label=_("Имя диска (оставьте пустым — подставится сервис и логин):")),
+                0,
+                wx.LEFT | wx.RIGHT | wx.TOP,
+                10,
+            )
+            self.name = wx.TextCtrl(self, value=initial_name)
+            v.Add(self.name, 0, wx.EXPAND | wx.ALL, 8)
+        else:
+            self.name = None
+
+        if is_google:
+            if not initial_client_id and not initial_client_secret:
+                saved_cid, saved_csec = get_google_oauth_creds()
+                initial_client_id = saved_cid
+                initial_client_secret = saved_csec
+
+            api_name = "Google Drive API" if backend_type == "drive" else "Google Photos Library API"
+            guide = (
+                f"{_('ВАЖНО: выполняйте настройку в Google Cloud аккуратно и под свою ответственность — разработчик программы не несёт ответственности за настройки вашего аккаунта Google Cloud, лимиты или блокировки.')}\n\n"
+                f"{_('Если при стандартном входе возникает ошибка «403: rate_limit_exceeded» (перегрузка общего клиента rclone), у вас есть три варианта:')}\n"
+                f"• {_('Создать свой Client ID и Client Secret и добавить свои Gmail-адреса в Test users (тогда вход работает сразу; одним проектом можно подключить много аккаунтов).')}\n"
+                f"• {_('Подождать несколько часов или до суток, пока Google временно сбросит лимит у общего клиента rclone.')}\n"
+                f"• {_('Либо просто не добавлять Google-аккаунт и пользоваться другими облаками.')}\n\n"
+                f"{_('Пошагово для своего Client ID (названия кнопок в Google Cloud):')}\n"
+                f"1. {_('Нажмите кнопку «Получить Client ID (Google Cloud Console)». Выберите или создайте проект («No project selected» → «New Project»).')}\n"
+                f"2. {_('В меню «APIs & Services» → «Library» найдите')} {api_name} {_('и нажмите «enable this API».')}\n"
+                f"3. {_('Откройте «OAuth consent screen» → «Get started»: шаг 1 (App name, User support email → Next), шаг 2 (Audience → выберите «External» → Next), шаг 3 (Email addresses → Next), шаг 4 (флажок «I agree...» → Continue → Create).')}\n"
+                f"4. {_('Нажмите «Create OAuth client» → «Application type: Desktop app» → «Create». Нажмите «Download JSON» (или скопируйте Client ID и Client secret) и «OK».')}\n"
+                f"5. {_('Обязательно откройте слева «Audience» → «Test users» → «Add users», добавьте все ваши Gmail-адреса, которые будете подключать, и нажмите «Save». Если оставить статус Testing, токен нужно обновлять через «Переавторизовать» каждые 7 дней.')}\n"
+                f"6. {_('Нажмите кнопку «Загрузить из client_secret.json...» или вставьте Client ID и Client Secret в поля ниже (либо оставьте оба поля пустыми для стандартного входа).')}"
+            )
+            self.guide_ctrl = wx.TextCtrl(self, value=guide, style=wx.TE_MULTILINE | wx.TE_READONLY)
+            self.guide_ctrl.SetMinSize((-1, 210))
+            v.Add(self.guide_ctrl, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 10)
+
+            h_links = wx.BoxSizer(wx.HORIZONTAL)
+            btn_console = wx.Button(self, label=_("Получить Client ID (Google Cloud Console)"))
+            btn_console.Bind(wx.EVT_BUTTON, lambda e: webbrowser.open(GOOGLE_CONSOLE_CREDENTIALS_URL))
+            btn_json = wx.Button(self, label=_("Загрузить из client_secret.json..."))
+            btn_json.Bind(wx.EVT_BUTTON, self._on_load_json)
+            btn_doc = wx.Button(self, label=_("Инструкция rclone"))
+            btn_doc.Bind(wx.EVT_BUTTON, lambda e: webbrowser.open(RCLONE_DRIVE_CLIENT_ID_DOC_URL))
+            h_links.Add(btn_console, 1, wx.RIGHT, 6)
+            h_links.Add(btn_json, 1, wx.RIGHT, 6)
+            h_links.Add(btn_doc, 0)
+            v.Add(h_links, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 10)
+
+            v.Add(
+                wx.StaticText(self, label=_("Client ID (необязательно):")),
+                0,
+                wx.LEFT | wx.RIGHT | wx.TOP,
+                10,
+            )
+            self.client_id = wx.TextCtrl(self, value=initial_client_id or "")
+            v.Add(self.client_id, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 6)
+
+            v.Add(
+                wx.StaticText(self, label=_("Client Secret (необязательно):")),
+                0,
+                wx.LEFT | wx.RIGHT | wx.TOP,
+                8,
+            )
+            self.client_secret = wx.TextCtrl(self, value=initial_client_secret or "")
+            v.Add(self.client_secret, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 6)
+        else:
+            self.client_id = None
+            self.client_secret = None
 
         btns = self.CreateButtonSizer(wx.OK | wx.CANCEL)
         v.Add(btns, 0, wx.ALIGN_CENTER | wx.ALL, 10)
@@ -313,10 +411,57 @@ class OAuthNameDlg(wx.Dialog):
         ok_btn = self.FindWindowById(wx.ID_OK)
         cancel_btn = self.FindWindowById(wx.ID_CANCEL)
         if ok_btn:
-            ok_btn.SetLabel(_("ОК"))
+            ok_btn.SetLabel(_("ОК") if allow_name_edit else _("Продолжить"))
+            ok_btn.Bind(wx.EVT_BUTTON, self._on_ok)
         if cancel_btn:
             cancel_btn.SetLabel(_("Отмена"))
         apply_theme(self)
+
+    def _on_load_json(self, e):
+        dlg = wx.FileDialog(
+            self,
+            _("Выберите файл client_secret.json"),
+            wildcard=_("JSON файлы (*.json)|*.json"),
+            style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST,
+        )
+        if dlg.ShowModal() == wx.ID_OK:
+            path = dlg.GetPath()
+            try:
+                cid, csec = parse_google_client_secret_json(path)
+                if self.client_id:
+                    self.client_id.SetValue(cid)
+                if self.client_secret:
+                    self.client_secret.SetValue(csec)
+                msg = _("Client ID и Client Secret загружены из JSON")
+                accessible_helper.speak(msg)
+            except Exception as ex:
+                wx.MessageBox(
+                    f"{_('Не удалось прочитать ключи из JSON-файла')}:\n{ex}",
+                    _("Ошибка"),
+                    wx.OK | wx.ICON_ERROR,
+                    parent=self,
+                )
+        dlg.Destroy()
+
+    def _on_ok(self, e):
+        if self.is_google:
+            cid = self.get_client_id()
+            csec = self.get_client_secret()
+            if bool(cid) != bool(csec):
+                wx.MessageBox(
+                    _("Укажите оба поля (Client ID и Client Secret) или оставьте оба пустыми."),
+                    _("Ошибка"),
+                    wx.OK | wx.ICON_WARNING,
+                    parent=self,
+                )
+                return
+        e.Skip()
+
+    def get_client_id(self):
+        return self.client_id.GetValue().strip() if self.client_id else ""
+
+    def get_client_secret(self):
+        return self.client_secret.GetValue().strip() if self.client_secret else ""
 
 
 class OAuthWaitDlg(wx.Dialog):
@@ -659,7 +804,41 @@ class DiskManager(wx.Dialog):
             return
         rtype = get_remote_type(remote_name)
         if rtype in SIMPLE_OAUTH_PROVIDERS:
-            self.run_oauth_isolated(remote_name, rtype, rtype, overwrite=True)
+            client_id = ""
+            client_secret = ""
+            if rtype in GOOGLE_OAUTH_PROVIDERS:
+                cfg = configparser.ConfigParser()
+                cfg.optionxform = str
+                try:
+                    cfg.read(CONF_PATH, encoding="utf-8")
+                    if cfg.has_section(remote_name):
+                        client_id = cfg.get(remote_name, "client_id", fallback="").strip()
+                        client_secret = cfg.get(remote_name, "client_secret", fallback="").strip()
+                except Exception:
+                    pass
+                d = OAuthNameDlg(
+                    self,
+                    rtype,
+                    backend_type=rtype,
+                    allow_name_edit=False,
+                    initial_name=remote_name,
+                    initial_client_id=client_id,
+                    initial_client_secret=client_secret,
+                )
+                res = d.ShowModal()
+                client_id = d.get_client_id()
+                client_secret = d.get_client_secret()
+                d.Destroy()
+                if res != wx.ID_OK:
+                    return
+            self.run_oauth_isolated(
+                remote_name,
+                rtype,
+                rtype,
+                overwrite=True,
+                client_id=client_id,
+                client_secret=client_secret,
+            )
             return
 
         accessible_helper.speak(_("Открыт браузер для авторизации..."))
@@ -929,7 +1108,7 @@ class DiskManager(wx.Dialog):
                 return
 
     def add_oauth(self, backend_type, backend_label):
-        d = OAuthNameDlg(self, backend_label)
+        d = OAuthNameDlg(self, backend_label, backend_type=backend_type)
         accessible_helper.speak(_("Оставьте имя диска пустым, чтобы подставились сервис и логин."))
 
         while True:
@@ -953,12 +1132,25 @@ class DiskManager(wx.Dialog):
                     )
                     continue
 
+            client_id = d.get_client_id()
+            client_secret = d.get_client_secret()
             d.Destroy()
-            self.run_oauth_isolated(user_name, backend_type, backend_label)
+            self.run_oauth_isolated(
+                user_name,
+                backend_type,
+                backend_label,
+                client_id=client_id,
+                client_secret=client_secret,
+            )
             return
 
-    def build_oauth_command(self, tmp_conf, tmp_section, backend_type):
+    def build_oauth_command(self, tmp_conf, tmp_section, backend_type, client_id="", client_secret=""):
         cmd = [RCLONE_EXE, "--config", tmp_conf, "config", "create", tmp_section, backend_type]
+
+        if client_id:
+            cmd += ["client_id", client_id]
+        if client_secret:
+            cmd += ["client_secret", client_secret]
 
         if backend_type == "yandex":
             cmd += ["auth_url", YANDEX_FORCE_AUTH_URL]
@@ -969,7 +1161,7 @@ class DiskManager(wx.Dialog):
 
         return cmd
 
-    def run_oauth_isolated(self, user_name, backend_type, backend_label, overwrite=False):
+    def run_oauth_isolated(self, user_name, backend_type, backend_label, overwrite=False, client_id="", client_secret=""):
         fd, tmp_conf = tempfile.mkstemp(prefix="ce_oauth_", suffix=".conf")
         os.close(fd)
         tmp_section = "_oauth_tmp"
@@ -997,12 +1189,29 @@ class DiskManager(wx.Dialog):
         outcome = {"ok": False, "err": "", "name": user_name}
 
         def worker():
-            cmd = self.build_oauth_command(tmp_conf, tmp_section, backend_type)
+            cmd = self.build_oauth_command(
+                tmp_conf,
+                tmp_section,
+                backend_type,
+                client_id=client_id,
+                client_secret=client_secret,
+            )
             si = subprocess.STARTUPINFO()
             si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
             si.wShowWindow = 0
 
-            logger.log(f"UI: Launching isolated OAuth: {' '.join(cmd)}")
+            safe_log_cmd = []
+            hide_next = False
+            for part in cmd:
+                if hide_next:
+                    safe_log_cmd.append("<redacted>")
+                    hide_next = False
+                elif part == "client_secret":
+                    safe_log_cmd.append(part)
+                    hide_next = True
+                else:
+                    safe_log_cmd.append(part)
+            logger.log(f"UI: Launching isolated OAuth: {' '.join(safe_log_cmd)}")
             ok = False
             err_msg = ""
             final_name = user_name
@@ -1090,6 +1299,8 @@ class DiskManager(wx.Dialog):
         if state["cancelled"]:
             accessible_helper.speak(_("Авторизация отменена"))
         elif modal_res == wx.ID_OK:
+            if backend_type in GOOGLE_OAUTH_PROVIDERS and client_id and client_secret:
+                save_google_oauth_creds(client_id, client_secret)
             added_name = outcome.get("name") or ""
             self.refresh()
             if added_name:
@@ -1105,4 +1316,9 @@ class DiskManager(wx.Dialog):
             if overwrite:
                 self.show_short_message(_("Готово"), msg)
         else:
-            self.show_short_message(_("Ошибка"), outcome.get("err") or _("Авторизация не завершена."), wx.ICON_ERROR)
+            err_txt = outcome.get("err") or _("Авторизация не завершена.")
+            if backend_type in GOOGLE_OAUTH_PROVIDERS and "rate_limit_exceeded" in err_txt.lower():
+                err_txt += "\n\n" + _(
+                    "Совет: общий клиент rclone временно ограничен Google. Вы можете указать свой Client ID / client_secret.json (не забудьте добавить свой адрес в Test users), подождать сброса лимита или пока не добавлять Google-аккаунт."
+                )
+            self.show_short_message(_("Ошибка"), err_txt, wx.ICON_ERROR)

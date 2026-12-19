@@ -955,3 +955,178 @@ msgstr "Bulutlar"
 msgid "Диск '{name}' сейчас подключён как {letter}:.\n\nОтключить этот диск?"
 msgstr "'{name}' diski şu anda {letter}: harfiyle bağlı.\n\nBu diskin bağlantısı kesilsin mi?"
 
+msgid "При ошибке «403: rate_limit_exceeded» общий клиент rclone перегружен."
+msgstr "'403: rate_limit_exceeded' hatası alıyorsanız rclone'un ortak istemcisi yoğunluk sınırına takılmıştır."
+
+msgid "Для стабильного входа создайте свой Client ID и Client Secret в Google Cloud Console:"
+msgstr "Sorunsuz oturum açmak için Google Cloud Console'dan kendi Client ID ve Client Secret bilginizi oluşturun:"
+
+msgid "Откройте Google Cloud Console (кнопка ниже) и создайте проект."
+msgstr "Google Cloud Console'u açın (aşağıdaki düğme) ve yeni bir proje oluşturun."
+
+msgid "В разделе «APIs & Services → Library» включите"
+msgstr "'APIs & Services → Library' bölümünden şunu etkinleştirin:"
+
+msgid "В «OAuth consent screen» выберите External, укажите название и email, а в «Test users» добавьте свой Google-аккаунт."
+msgstr "'OAuth consent screen' içinde External seçin, ad ve e-posta girin ve 'Test users' kısmına kendi Google hesabınızı ekleyin."
+
+msgid "В «Credentials → Create Credentials → OAuth client ID» выберите тип «Desktop app»."
+msgstr "'Credentials → Create Credentials → OAuth client ID' içinden 'Desktop app' türünü seçin."
+
+msgid "Скопируйте Client ID и Client Secret в поля ниже (или оставьте оба поля пустыми для стандартного входа rclone)."
+msgstr "Client ID ve Client Secret değerlerini aşağıdaki alanlara yapıştırın (varsayılan rclone girişi için ikisini de boş bırakabilirsiniz)."
+
+msgid "Получить Client ID (Google Cloud Console)"
+msgstr "Client ID Al (Google Cloud Console)"
+
+msgid "Инструкция rclone"
+msgstr "rclone kılavuzu"
+
+msgid "Client ID (необязательно):"
+msgstr "Client ID (isteğe bağlı):"
+
+msgid "Client Secret (необязательно):"
+msgstr "Client Secret (isteğe bağlı):"
+
+msgid "Продолжить"
+msgstr "Devam et"
+
+msgid "Укажите оба поля (Client ID и Client Secret) или оставьте оба пустыми."
+msgstr "Client ID ve Client Secret alanlarının ikisini de doldurun veya ikisini de boş bırakın."
+
+msgid "&Вид"
+msgstr "&Görünüm"
+
+msgid "Сортировка"
+msgstr "Sıralama"
+
+msgid "По имени"
+msgstr "Ada göre"
+
+msgid "По размеру"
+msgstr "Boyuta göre"
+
+msgid "По типу"
+msgstr "Türe göre"
+
+msgid "По дате изменения"
+msgstr "Değiştirilme tarihine göre"
+
+msgid "По возрастанию"
+msgstr "Artan"
+
+msgid "По убыванию"
+msgstr "Azalan"
+
+msgid "Объём диска"
+msgstr "Disk alanı"
+
+msgid "Общий объём"
+msgstr "Toplam alan"
+
+msgid "по имени"
+msgstr "ada göre"
+
+msgid "по размеру"
+msgstr "boyuta göre"
+
+msgid "по типу"
+msgstr "türe göre"
+
+msgid "по дате изменения"
+msgstr "değiştirilme tarihine göre"
+
+msgid "по возрастанию"
+msgstr "artan"
+
+msgid "по убыванию"
+msgstr "azalan"
+
+msgid "Сортировка по имени"
+msgstr "Ada göre sırala"
+
+msgid "Сортировка по размеру"
+msgstr "Boyuta göre sırala"
+
+msgid "Сортировка по типу"
+msgstr "Türe göre sırala"
+
+msgid "Сортировка по дате изменения"
+msgstr "Değiştirilme tarihine göre sırala"
+
+msgid "Изменить порядок сортировки"
+msgstr "Sıralama yönünü değiştir"
+
+msgid "Окно Cloud Explorer уже открыто"
+msgstr "Cloud Explorer zaten açık"
+
+msgid "Загрузить из client_secret.json..."
+msgstr "client_secret.json dosyasından yükle..."
+
+msgid "Выберите файл client_secret.json"
+msgstr "client_secret.json dosyasını seçin"
+
+msgid "JSON файлы (*.json)|*.json"
+msgstr "JSON dosyaları (*.json)|*.json"
+
+msgid "Client ID и Client Secret загружены из JSON"
+msgstr "Client ID ve Client Secret JSON dosyasından yüklendi"
+
+msgid "Не удалось прочитать ключи из JSON-файла"
+msgstr "JSON dosyasından anahtarlar okunamadı"
+
+msgid "ВАЖНО: выполняйте настройку в Google Cloud аккуратно и под свою ответственность — разработчик программы не несёт ответственности за настройки вашего аккаунта Google Cloud, лимиты или блокировки."
+msgstr "ÖNEMLİ: Google Cloud ayarlarını dikkatle ve kendi sorumluluğunuzda yapın — geliştirici Google Cloud hesap ayarlarınız, kotalar veya kısıtlamalardan sorumlu değildir."
+
+msgid "Если при стандартном входе возникает ошибка «403: rate_limit_exceeded» (перегрузка общего клиента rclone), у вас есть три варианта:"
+msgstr "Varsayılan girişte '403: rate_limit_exceeded' hatası alıyorsanız (rclone ortak istemcisi sınıra takıldı), üç seçeneğiniz var:"
+
+msgid "Создать свой Client ID и Client Secret и добавить свои Gmail-адреса в Test users (тогда вход работает сразу; одним проектом можно подключить много аккаунтов)."
+msgstr "Kendi Client ID ve Client Secret oluşturup Gmail adreslerinizi Test users listesine ekleyin (giriş hemen çalışır; tek proje ile birden fazla hesap eklenebilir)."
+
+msgid "Подождать несколько часов или до суток, пока Google временно сбросит лимит у общего клиента rclone."
+msgstr "Google'ın ortak rclone istemcisi sınırını sıfırlaması için birkaç saat veya en fazla 24 saat bekleyin."
+
+msgid "Либо просто не добавлять Google-аккаунт и пользоваться другими облаками."
+msgstr "Ya da şimdilik Google hesabı eklemeden diğer bulut servislerini kullanın."
+
+msgid "Пошагово для своего Client ID (названия кнопок в Google Cloud):"
+msgstr "Kendi Client ID için adım adım (Google Cloud düğme adları):"
+
+msgid "Нажмите кнопку «Получить Client ID (Google Cloud Console)». Выберите или создайте проект («No project selected» → «New Project»)."
+msgstr "'Client ID Al (Google Cloud Console)' düğmesine basın. Bir proje seçin veya oluşturun ('No project selected' → 'New Project')."
+
+msgid "В меню «APIs & Services» → «Library» найдите"
+msgstr "'APIs & Services' → 'Library' menüsünde şunu bulun:"
+
+msgid "и нажмите «enable this API»."
+msgstr "ve 'enable this API' düğmesine basın."
+
+msgid "Откройте «OAuth consent screen» → «Get started»: шаг 1 (App name, User support email → Next), шаг 2 (Audience → выберите «External» → Next), шаг 3 (Email addresses → Next), шаг 4 (флажок «I agree...» → Continue → Create)."
+msgstr "'OAuth consent screen' → 'Get started' açın: adım 1 (App name, User support email → Next), adım 2 (Audience → External → Next), adım 3 (Email addresses → Next), adım 4 ('I agree...' işaretle → Continue → Create)."
+
+msgid "Нажмите «Create OAuth client» → «Application type: Desktop app» → «Create». Нажмите «Download JSON» (или скопируйте Client ID и Client secret) и «OK»."
+msgstr "'Create OAuth client' → 'Application type: Desktop app' → 'Create' basın. 'Download JSON' ile indirin (veya Client ID ve Client secret kopyalayın) ve 'OK' basın."
+
+msgid "Обязательно откройте слева «Audience» → «Test users» → «Add users», добавьте все ваши Gmail-адреса, которые будете подключать, и нажмите «Save». Если оставить статус Testing, токен нужно обновлять через «Переавторизовать» каждые 7 дней."
+msgstr "Mutlaka soldan 'Audience' → 'Test users' → 'Add users' açın, bağlayacağınız tüm Gmail adreslerini ekleyip 'Save' basın. Testing modunda belirteç 7 günde bir Yeniden yetkilendir ile yenilenmelidir."
+
+msgid "Нажмите кнопку «Загрузить из client_secret.json...» или вставьте Client ID и Client Secret в поля ниже (либо оставьте оба поля пустыми для стандартного входа)."
+msgstr "'client_secret.json dosyasından yükle...' düğmesine basın veya Client ID ve Client Secret değerlerini aşağıya yapıştırın (varsayılan giriş için ikisini de boş bırakabilirsiniz)."
+
+msgid "Совет: общий клиент rclone временно ограничен Google. Вы можете указать свой Client ID / client_secret.json (не забудьте добавить свой адрес в Test users), подождать сброса лимита или пока не добавлять Google-аккаунт."
+msgstr "İpucu: rclone ortak istemcisi Google tarafından geçici olarak sınırlandı. Kendi Client ID / client_secret.json kullanabilir (e-postanızı Test users listesine eklemeyi unutmayın), sınırın açılmasını bekleyebilir veya şimdilik Google hesabı eklemeyebilirsiniz."
+
+msgid "Cloud Explorer — программа с открытым интерфейсом для работы с облачными хранилищами.\n\n1. Программа распространяется «как есть» (AS IS), без каких-либо гарантий. Разработчик (Neyman Agayev) не несёт ответственности за сбои облачных сервисов или потерю данных.\n\n2. Для подключения к облакам используется библиотека/утилита rclone (rclone.exe).\n\n3. Данные аккаунтов (токены OAuth и пароли приложений) обрабатываются локально через rclone и сохраняются в зашифрованном файле rclone.dat (защита Windows DPAPI для вашей учётной записи).\n\n4. Настройка сторонних API-ключей (включая собственный Google Cloud Client ID / Client Secret и список Test users) выполняется пользователем самостоятельно и на свой страх и риск. Разработчик не несёт ответственности за настройки аккаунтов разработчика, квоты или ограничения сторонних сервисов."
+msgstr "Cloud Explorer, bulut depolama alanlarını yönetmek için erişilebilir bir uygulamadır.\n\n1. Bu yazılım 'OLDUĞU GİBİ' (AS IS), herhangi bir garanti olmaksızın sunulmaktadır. Geliştirici (Neyman Agayev), bulut servisi kesintilerinden veya veri kaybından sorumlu değildir.\n\n2. Bulut bağlantıları rclone kütüphanesi/aracı (rclone.exe) üzerinden sağlanır.\n\n3. Hesap bilgileri (OAuth belirteçleri ve uygulama parolaları) yerel olarak rclone ile işlenir ve şifreli rclone.dat dosyasında (Windows DPAPI korumasıyla) saklanır.\n\n4. Üçüncü taraf API anahtarlarının (kendi Google Cloud Client ID / Client Secret ve Test users listesi dahil) yapılandırılması tamamen kullanıcının kendi sorumluluğunda ve riskiyle yapılır. Geliştirici, geliştirici hesabı ayarlarından, kotalardan veya üçüncü taraf servis kısıtlamalarından sorumlu değildir."
+
+msgid "Вести журнал работы (debug.log)"
+msgstr "Çalışma günlüğünü etkinleştir (debug.log)"
+
+msgid "Открыть папку логов"
+msgstr "Günlük klasörünü aç"
+
+msgid "Диск не появился в системе (истекло время ожидания). Проверьте драйвер WinFsp и подключение."
+msgstr "Sürücü sistemde görünmedi (zaman aşımı). WinFsp sürücüsünü ve bağlantıyı kontrol edin."
+
+

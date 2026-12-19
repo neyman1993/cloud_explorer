@@ -8,14 +8,27 @@
 <h2>Important security information</h2>
 <p>The application uses rclone to connect to cloud services. Access depends on rclone, authorization tokens, and the rules of each cloud provider.</p>
 <p>The configuration is stored encrypted in <strong>rclone.dat</strong> (protected by Windows DPAPI for your user account). A temporary <strong>rclone.tmp</strong> file is created during runtime. Do not share these files.</p>
-<p>On first launch, you are asked to accept the license agreement (the software is provided "AS IS").</p>
-<p>On startup, the app automatically checks for updates to <strong>Cloud Explorer</strong> (installed and portable builds on GitHub), <strong>rclone.exe</strong>, and the <strong>WinFsp</strong> driver (if installed). You can disable automatic checks in <strong>File → Settings</strong> or check manually from the <strong>Help</strong> menu.</p>
+<p>On first launch, you accept the license agreement (AS IS). Configuring third-party API keys (including personal Google Cloud Client ID / Client Secret and Test users) is done by the user at their own risk; the developer assumes no responsibility for external developer account settings, quotas, or restrictions.</p>
+<p>Only one instance of the app can run at a time (shared lock across installed and portable builds). Launching a second copy automatically brings the existing window to the front.</p>
+<p>On startup, the app automatically checks for updates to <strong>Cloud Explorer</strong>, <strong>rclone.exe</strong>, and the <strong>WinFsp</strong> driver (if installed). You can disable automatic checks in <strong>File → Settings</strong> or check manually from the <strong>Help</strong> menu.</p>
 
-<h2>Supported services</h2>
+<h2>Supported services &amp; Google Drive (Client ID / Test users)</h2>
 <p>In <strong>File → Accounts management → Add</strong>, a searchable list provides all cloud backends supported by rclone (Mail.ru Cloud, Yandex Disk, Google Drive, Mega, OneDrive, Dropbox, pCloud, Box, Proton Drive, WebDAV, SFTP, FTP, S3, and many more). Leave the drive name empty to automatically use the service name and your login.</p>
+<p>If default sign-in for <strong>Google Drive</strong> or <strong>Google Photos</strong> fails with <code>403: rate_limit_exceeded</code>, you have three options:</p>
+<ul>
+<li>Create your own <strong>Client ID</strong> and <strong>Client Secret</strong> in Google Cloud Console (proceed carefully at your own risk): use the buttons in the authorization dialog to open Google Cloud Console → <em>No project selected → New Project</em> → in <em>APIs &amp; Services → Library</em> enable <em>Google Drive API</em> (<em>enable this API</em>) → in <em>OAuth consent screen → Get started</em> choose <em>External</em> and finish (<em>Create</em>) → click <em>Create OAuth client</em> (<em>Desktop app</em>) → click <em>Download JSON</em> and import it with <strong>Load from client_secret.json...</strong>. Entered keys are remembered for additional Google accounts.</li>
+<li><strong>Required for Testing mode:</strong> open <em>Audience → Test users → Add users</em> and add every Gmail address you intend to connect (in Testing status, tokens must be reauthorized every 7 days).</li>
+<li>Or wait a few hours up to 24 hours for Google to reset rclone's shared client limit, or simply skip adding a Google account and use other clouds.</li>
+</ul>
 
-<h2>Main window</h2>
-<p>Top: cloud selector. Below: current path and object list (Name, Size, Type, Modified). Clicking a column header sorts the list (folders stay on top).</p>
+<h2>Main window and menus</h2>
+<p>Top: cloud selector. Below: current path and object list (Name, Size, Type, Modified). Clicking a column header sorts the list (folders stay on top), and sort preferences are saved across restarts.</p>
+<p>The menu bar is organized into three menus:</p>
+<ul>
+<li><strong>File</strong> — accounts management, upload file/folder, create folder, search, empty trash, settings, minimize/restore tray, and exit.</li>
+<li><strong>View</strong> — <strong>Sort</strong> submenu (by name, size, type, date modified; ascending/descending), <strong>Drive quota</strong> submenu, refresh, and show transfer windows.</li>
+<li><strong>Help</strong> — help, check for program update, check for rclone update, and about.</li>
+</ul>
 <p>Enter opens folders and files, Backspace goes to the parent folder. Multi-selection and Drag &amp; Drop from Windows Explorer are supported.</p>
 
 <h2>Default keys</h2>
@@ -35,6 +48,8 @@
 <li><strong>Ctrl+D</strong> — download selected items.</li>
 <li><strong>Ctrl+L</strong> — copy public link, if supported by the cloud provider and rclone.</li>
 <li><strong>Ctrl+Shift+N</strong> — create folder.</li>
+<li><strong>Ctrl+Shift+1 / 2 / 3 / 4</strong> — sort by name / size / type / date modified (press again to toggle direction).</li>
+<li><strong>Ctrl+Shift+5</strong> — toggle sort order (ascending / descending).</li>
 <li><strong>Ctrl+1</strong> — announce total quota.</li>
 <li><strong>Ctrl+2</strong> — announce used space.</li>
 <li><strong>Ctrl+3</strong> — announce free space.</li>
@@ -69,5 +84,6 @@
 <li>Check for application and rclone updates from the <strong>Help</strong> menu.</li>
 <li>Use <strong>Reauthorize</strong> in <strong>File → Accounts management</strong>.</li>
 <li>Verify that <strong>rclone.exe</strong> is located inside the <strong>lib</strong> folder next to the application.</li>
+<li>If startup or mounting fails, check <strong>error.log</strong> in the logs folder (written automatically even when logging is disabled); for detailed logs, enable <strong>Enable debug logging (debug.log)</strong> and click <strong>Open logs folder</strong> in <strong>File → Settings</strong>.</li>
 </ul>
 </body></html>

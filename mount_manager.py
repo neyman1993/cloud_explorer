@@ -483,6 +483,11 @@ class MountManager:
         if os.path.exists(f"{drive_letter}:\\"):
             return False, f"{_('Буква диска уже занята')}: {drive_letter}:"
 
+        if not is_winfsp_installed():
+            err_msg = _("Драйвер WinFsp не установлен.")
+            logger.log(f"Mount aborted ({remote_name} -> {drive_letter}:): WinFsp not installed")
+            return False, err_msg
+
         si = subprocess.STARTUPINFO()
         si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
         si.wShowWindow = 0
@@ -497,6 +502,7 @@ class MountManager:
         rc_port = self._pick_free_port()
         rc_user = "ce"
         rc_pass = uuid.uuid4().hex
+        log_lvl = "INFO" if logger.is_logging_enabled() else "NOTICE"
 
         cmd = [
             RCLONE_EXE,
@@ -511,10 +517,19 @@ class MountManager:
             "--rc-addr", f"127.0.0.1:{rc_port}",
             "--rc-user", rc_user,
             "--rc-pass", rc_pass,
-            "--log-level", "ERROR",
+            "--log-level", log_lvl,
             "--log-file", mount_log,
         ]
-        logger.log(f"Mounting {remote_name}: on {drive_letter}:")
+        logger.log(f"Mounting {remote_name}: on {drive_letter}: (log_level={log_lvl})")
+
+        def _read_mount_log():
+            try:
+                if os.path.exists(mount_log):
+                    with open(mount_log, "r", encoding="utf-8", errors="ignore") as lf:
+                        return lf.read().strip()
+            except Exception:
+                pass
+            return ""
 
         try:
             proc = subprocess.Popen(
@@ -525,7 +540,7 @@ class MountManager:
                 stderr=subprocess.DEVNULL,
             )
         except Exception as ex:
-            logger.log(f"Mount Popen error: {ex}")
+            logger.log_error(f"Mount Popen error ({remote_name} -> {drive_letter}:): {ex}")
             return False, str(ex)
 
         mount_entry = {
@@ -536,18 +551,15 @@ class MountManager:
             "rc_pass": rc_pass,
         }
 
-        for _i in range(30):
+        for _i in range(60):
             if proc.poll() is not None:
-                err_txt = ""
-                try:
-                    if os.path.exists(mount_log):
-                        with open(mount_log, "r", encoding="utf-8", errors="ignore") as lf:
-                            err_txt = lf.read().strip()
-                except Exception:
-                    pass
-                logger.log(f"Mount failed ({drive_letter}:): {err_txt}")
+                err_txt = _read_mount_log()
+                logger.log_error(f"Mount process exited ({remote_name} -> {drive_letter}: code={proc.returncode}): {err_txt}")
                 return False, (err_txt or _("Не удалось подключить диск."))
-            if os.path.exists(f"{drive_letter}:\\"):
+            if os.path.isdir(f"{drive_letter}:\\"):
+                mlog = _read_mount_log()
+                if mlog:
+                    logger.log(f"Mount log ({remote_name} -> {drive_letter}:):\n{mlog}")
                 with self._lock:
                     self._mounts[remote_name] = mount_entry
                     snapshot = dict(self._mounts)
@@ -555,11 +567,14 @@ class MountManager:
                 return True, f"{remote_name} -> {drive_letter}:"
             time.sleep(0.2)
 
-        with self._lock:
-            self._mounts[remote_name] = mount_entry
-            snapshot = dict(self._mounts)
-        _write_mounts_state(snapshot)
-        return True, f"{remote_name} -> {drive_letter}:"
+        # Timed out waiting for the drive letter to appear in Windows
+        err_txt = _read_mount_log()
+        self._stop_proc(proc)
+        logger.log_error(f"Mount timeout ({remote_name} -> {drive_letter}: drive did not appear): {err_txt}")
+        detail = _("Диск не появился в системе (истекло время ожидания). Проверьте драйвер WinFsp и подключение.")
+        if err_txt:
+            detail = f"{detail}\n\n{err_txt[-600:]}"
+        return False, detail
 
     @staticmethod
     def _pick_free_port():

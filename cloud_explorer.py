@@ -1,8 +1,10 @@
 import wx
 import wx.adv
+import ctypes
 import json
 import os
 import shutil
+import socket
 import tempfile
 import uuid
 import webbrowser
@@ -35,6 +37,10 @@ from settings import (
     save_minimize_to_tray,
     get_hotkeys,
     save_hotkeys,
+    get_sort_settings,
+    save_sort_settings,
+    get_logging_enabled,
+    save_logging_enabled,
     parse_hotkey_str,
     parse_win_hotkey,
     format_key_event,
@@ -71,6 +77,7 @@ from mount_manager import (
 )
 from tree_dlg import TreeDialog
 import accessible_helper
+import logger
 
 
 class PropertiesDlg(wx.Dialog):
@@ -461,7 +468,10 @@ class LicenseDlg(wx.Dialog):
             "Разработчик (Neyman Agayev) не несёт ответственности за сбои облачных сервисов или потерю данных.\n\n"
             "2. Для подключения к облакам используется библиотека/утилита rclone (rclone.exe).\n\n"
             "3. Данные аккаунтов (токены OAuth и пароли приложений) обрабатываются локально через rclone "
-            "и сохраняются в зашифрованном файле rclone.dat (защита Windows DPAPI для вашей учётной записи)."
+            "и сохраняются в зашифрованном файле rclone.dat (защита Windows DPAPI для вашей учётной записи).\n\n"
+            "4. Настройка сторонних API-ключей (включая собственный Google Cloud Client ID / Client Secret и список Test users) "
+            "выполняется пользователем самостоятельно и на свой страх и риск. Разработчик не несёт ответственности "
+            "за настройки аккаунтов разработчика, квоты или ограничения сторонних сервисов."
         )
         ctrl = wx.TextCtrl(self, value=text, style=wx.TE_MULTILINE | wx.TE_READONLY)
         v.Add(ctrl, 1, wx.EXPAND | wx.ALL, 12)
@@ -634,12 +644,13 @@ class MainApp(wx.Frame):
         self.current_items = []
         self.clipboard_entry = None
         self._list_req_id = 0
-        self.sort_col = 0
-        self.sort_reverse = False
+        self.sort_col, self.sort_reverse = get_sort_settings()
         self.mount_manager = MountManager()
         self.tray_icon = None
         self.active_hotkeys = {}
         self._force_exit = False
+        self._ipc_sock = None
+        self._ipc_stop = False
         cleanup_rclone_old()
 
         menubar = wx.MenuBar()
@@ -650,18 +661,35 @@ class MainApp(wx.Frame):
         self.m_up_file = self.file_menu.Append(wx.ID_ANY, _("Загрузить файл"))
         self.m_up_folder = self.file_menu.Append(wx.ID_ANY, _("Загрузить папку"))
         self.m_mkdir = self.file_menu.Append(wx.ID_ANY, _("Создать папку") + "\tCtrl+Shift+N")
-        self.m_refresh = self.file_menu.Append(wx.ID_ANY, _("Обновить") + "\tF5")
-        self.file_menu.AppendSeparator()
         self.m_search = self.file_menu.Append(wx.ID_ANY, _("Поиск") + "\tCtrl+F")
         self.file_menu.AppendSeparator()
         self.m_cleanup_trash = self.file_menu.Append(wx.ID_ANY, _("Корзина"))
         self.file_menu.AppendSeparator()
         self.m_settings = self.file_menu.Append(wx.ID_ANY, _("Настройки"))
-        self.file_menu.AppendSeparator()
-        self.m_show_transfers = self.file_menu.Append(wx.ID_ANY, _("Показать окна передач") + "\tCtrl+4")
         self.m_minimize_tray = self.file_menu.Append(wx.ID_ANY, _("Свернуть или показать окно (трей)") + "\tCtrl+M")
         self.file_menu.AppendSeparator()
         self.m_exit = self.file_menu.Append(wx.ID_EXIT, _("Выход"))
+
+        self.view_menu = wx.Menu()
+        self.sort_menu = wx.Menu()
+        self.m_sort_name = self.sort_menu.AppendRadioItem(2020, _("По имени"))
+        self.m_sort_size = self.sort_menu.AppendRadioItem(2021, _("По размеру"))
+        self.m_sort_type = self.sort_menu.AppendRadioItem(2022, _("По типу"))
+        self.m_sort_date = self.sort_menu.AppendRadioItem(2023, _("По дате изменения"))
+        self.sort_menu.AppendSeparator()
+        self.m_sort_asc = self.sort_menu.AppendRadioItem(2024, _("По возрастанию"))
+        self.m_sort_desc = self.sort_menu.AppendRadioItem(2025, _("По убыванию"))
+        self.m_sort_sub = self.view_menu.AppendSubMenu(self.sort_menu, _("Сортировка"))
+
+        self.quota_menu = wx.Menu()
+        self.m_q_total = self.quota_menu.Append(2001, _("Общий объём") + "\tCtrl+1")
+        self.m_q_used = self.quota_menu.Append(2002, _("Занято") + "\tCtrl+2")
+        self.m_q_free = self.quota_menu.Append(2003, _("Свободно") + "\tCtrl+3")
+        self.m_quota_sub = self.view_menu.AppendSubMenu(self.quota_menu, _("Объём диска"))
+
+        self.view_menu.AppendSeparator()
+        self.m_refresh = self.view_menu.Append(wx.ID_ANY, _("Обновить") + "\tF5")
+        self.m_show_transfers = self.view_menu.Append(wx.ID_ANY, _("Показать окна передач") + "\tCtrl+4")
 
         self.help_menu = wx.Menu()
         self.m_help = self.help_menu.Append(wx.ID_HELP, _("Справка") + "\tF1")
@@ -671,6 +699,7 @@ class MainApp(wx.Frame):
         self.m_about = self.help_menu.Append(wx.ID_ABOUT, _("О программе..."))
 
         menubar.Append(self.file_menu, _("&Файл"))
+        menubar.Append(self.view_menu, _("&Вид"))
         menubar.Append(self.help_menu, _("&Справка"))
         self.SetMenuBar(menubar)
 
@@ -747,6 +776,17 @@ class MainApp(wx.Frame):
         self.Bind(wx.EVT_MENU, lambda e: self.refresh_files(announce=True), id=2015)
         self.Bind(wx.EVT_MENU, lambda e: self.on_minimize_tray_action(), id=2017)
         self.Bind(wx.EVT_MENU, self.on_rename_hotkey, id=2018)
+        self.Bind(wx.EVT_MENU, lambda e: self.set_sort(col=0, toggle_if_same=False), id=2020)
+        self.Bind(wx.EVT_MENU, lambda e: self.set_sort(col=1, toggle_if_same=False), id=2021)
+        self.Bind(wx.EVT_MENU, lambda e: self.set_sort(col=2, toggle_if_same=False), id=2022)
+        self.Bind(wx.EVT_MENU, lambda e: self.set_sort(col=3, toggle_if_same=False), id=2023)
+        self.Bind(wx.EVT_MENU, lambda e: self.set_sort(reverse=False), id=2024)
+        self.Bind(wx.EVT_MENU, lambda e: self.set_sort(reverse=True), id=2025)
+        self.Bind(wx.EVT_MENU, lambda e: self.set_sort(reverse=not self.sort_reverse), id=2026)
+        self.Bind(wx.EVT_MENU, lambda e: self.set_sort(col=0, toggle_if_same=True), id=2027)
+        self.Bind(wx.EVT_MENU, lambda e: self.set_sort(col=1, toggle_if_same=True), id=2028)
+        self.Bind(wx.EVT_MENU, lambda e: self.set_sort(col=2, toggle_if_same=True), id=2029)
+        self.Bind(wx.EVT_MENU, lambda e: self.set_sort(col=3, toggle_if_same=True), id=2030)
 
         self.Bind(wx.EVT_CLOSE, self.on_exit)
         self.Bind(wx.EVT_ICONIZE, self.on_iconize)
@@ -763,6 +803,7 @@ class MainApp(wx.Frame):
         self.apply_hotkeys()
         self.refresh_remotes()
         apply_theme(self)
+        self._start_ipc_listener()
 
         # Восстановление подключённых ранее локальных дисков
         wx.CallLater(800, self.restore_saved_mounts)
@@ -772,6 +813,68 @@ class MainApp(wx.Frame):
             wx.CallLater(1500, lambda: self.check_app_updates(silent_if_latest=True))
             wx.CallLater(2500, lambda: self.check_rclone_updates(silent_if_latest=True))
             wx.CallLater(4000, self.check_winfsp_updates_silent)
+
+    def _start_ipc_listener(self):
+        port_file = os.path.join(tempfile.gettempdir(), "ce_instance.port")
+        try:
+            sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            sock.bind(("127.0.0.1", 0))
+            sock.listen(5)
+            sock.settimeout(0.5)
+            port = int(sock.getsockname()[1])
+            self._ipc_sock = sock
+            self._ipc_stop = False
+            with open(port_file, "w", encoding="utf-8") as f:
+                f.write(str(port))
+
+            def serve():
+                while not self._ipc_stop:
+                    try:
+                        conn, _ = sock.accept()
+                    except socket.timeout:
+                        continue
+                    except Exception:
+                        break
+                    try:
+                        data = conn.recv(64)
+                        if data and b"RAISE" in data and not self.IsBeingDeleted():
+                            wx.CallAfter(self._activate_existing_window)
+                    except Exception:
+                        pass
+                    finally:
+                        try:
+                            conn.close()
+                        except Exception:
+                            pass
+
+            threading.Thread(target=serve, daemon=True).start()
+        except Exception:
+            pass
+
+    def _stop_ipc_listener(self):
+        self._ipc_stop = True
+        if self._ipc_sock is not None:
+            try:
+                self._ipc_sock.close()
+            except Exception:
+                pass
+            self._ipc_sock = None
+        port_file = os.path.join(tempfile.gettempdir(), "ce_instance.port")
+        try:
+            if os.path.exists(port_file):
+                os.remove(port_file)
+        except Exception:
+            pass
+
+    def _activate_existing_window(self):
+        if self.IsBeingDeleted():
+            return
+        self.restore_from_tray()
+        try:
+            self.list.SetFocus()
+        except Exception:
+            pass
+        accessible_helper.speak(_("Окно Cloud Explorer уже открыто"))
 
     def cleanup_temp_dir(self):
         try:
@@ -842,12 +945,18 @@ class MainApp(wx.Frame):
             "refresh": 2015,
             "minimize_tray": 2017,
             "rename": 2018,
+            "sort_order": 2026,
+            "sort_name": 2027,
+            "sort_size": 2028,
+            "sort_type": 2029,
+            "sort_date": 2030,
         }
 
-        try:
-            self.UnregisterHotKey(9001)
-        except Exception:
-            pass
+        if getattr(self, "_global_tray_registered", False):
+            try:
+                self.UnregisterHotKey(9001)
+            except Exception:
+                pass
         self._global_tray_registered = False
         tray_hk = parse_win_hotkey(hk.get("minimize_tray", ""))
         if tray_hk:
@@ -877,6 +986,15 @@ class MainApp(wx.Frame):
         self.m_show_transfers.SetItemLabel(_lbl(_("Показать окна передач"), "transfers"))
         self.m_minimize_tray.SetItemLabel(_lbl(_("Свернуть или показать окно (трей)"), "minimize_tray"))
         self.m_help.SetItemLabel(_lbl(_("Справка"), "help"))
+        self.m_q_total.SetItemLabel(_lbl(_("Общий объём"), "q_total"))
+        self.m_q_used.SetItemLabel(_lbl(_("Занято"), "q_used"))
+        self.m_q_free.SetItemLabel(_lbl(_("Свободно"), "q_free"))
+        self.m_sort_name.SetItemLabel(_lbl(_("По имени"), "sort_name"))
+        self.m_sort_size.SetItemLabel(_lbl(_("По размеру"), "sort_size"))
+        self.m_sort_type.SetItemLabel(_lbl(_("По типу"), "sort_type"))
+        self.m_sort_date.SetItemLabel(_lbl(_("По дате изменения"), "sort_date"))
+        self.m_sort_asc.SetItemLabel(_("По возрастанию"))
+        self.m_sort_desc.SetItemLabel(_lbl(_("По убыванию"), "sort_order"))
 
     def on_exit(self, e):
         if not self._force_exit and get_minimize_to_tray():
@@ -885,10 +1003,11 @@ class MainApp(wx.Frame):
             self.minimize_to_tray()
             return
 
-        try:
-            self.UnregisterHotKey(9001)
-        except Exception:
-            pass
+        if getattr(self, "_global_tray_registered", False):
+            try:
+                self.UnregisterHotKey(9001)
+            except Exception:
+                pass
 
         if self.tray_icon is not None:
             try:
@@ -906,9 +1025,11 @@ class MainApp(wx.Frame):
                     dlg._cleanup_log_file()
             except Exception:
                 pass
+        self._stop_ipc_listener()
         self.mount_manager.unmount_all()
         self.cleanup_temp_dir()
         encrypt_config()
+        _release_single_instance()
         self.Destroy()
 
     def _set_column(self, index, text, width):
@@ -928,13 +1049,16 @@ class MainApp(wx.Frame):
         self.m_settings.SetItemLabel(_("Настройки"))
         self.m_show_transfers.SetItemLabel(_("Показать окна передач") + "\tCtrl+4")
         self.m_minimize_tray.SetItemLabel(_("Свернуть или показать окно (трей)") + "\tCtrl+M")
+        self.m_sort_sub.SetItemLabel(_("Сортировка"))
+        self.m_quota_sub.SetItemLabel(_("Объём диска"))
         self.m_help.SetItemLabel(_("Справка") + "\tF1")
         self.m_check_app_update.SetItemLabel(_("Проверить обновление программы"))
         self.m_check_rclone_update.SetItemLabel(_("Проверить обновление rclone"))
         self.m_about.SetItemLabel(_("О программе..."))
         self.m_exit.SetItemLabel(_("Выход"))
         self.GetMenuBar().SetMenuLabel(0, _("&Файл"))
-        self.GetMenuBar().SetMenuLabel(1, _("&Справка"))
+        self.GetMenuBar().SetMenuLabel(1, _("&Вид"))
+        self.GetMenuBar().SetMenuLabel(2, _("&Справка"))
 
         self._set_column(0, _("Имя"), 380)
         self._set_column(1, _("Размер"), 110)
@@ -942,6 +1066,7 @@ class MainApp(wx.Frame):
         self._set_column(3, _("Изменён"), 160)
 
         self.update_trash_menu_state()
+        self._sync_sort_menu()
         self.apply_hotkeys()
 
     def format_size(self, size_bytes):
@@ -1078,14 +1203,55 @@ class MainApp(wx.Frame):
         files.sort(key=sort_key, reverse=self.sort_reverse)
         return dirs + files
 
+    def _sync_sort_menu(self):
+        col_items = {
+            0: self.m_sort_name,
+            1: self.m_sort_size,
+            2: self.m_sort_type,
+            3: self.m_sort_date,
+        }
+        item = col_items.get(self.sort_col)
+        if item:
+            item.Check(True)
+        if self.sort_reverse:
+            self.m_sort_desc.Check(True)
+        else:
+            self.m_sort_asc.Check(True)
+
+    def set_sort(self, col=None, reverse=None, toggle_if_same=False, announce=True):
+        if col is not None:
+            if toggle_if_same and col == self.sort_col and reverse is None:
+                self.sort_reverse = not self.sort_reverse
+            else:
+                self.sort_col = col
+                if reverse is not None:
+                    self.sort_reverse = bool(reverse)
+                elif not toggle_if_same:
+                    pass
+                else:
+                    self.sort_reverse = False
+        elif reverse is not None:
+            self.sort_reverse = bool(reverse)
+
+        save_sort_settings(self.sort_col, self.sort_reverse)
+        self._sync_sort_menu()
+        self.upd_ui(self.current_items, announce=False)
+
+        if announce:
+            col_names = {
+                0: _("по имени"),
+                1: _("по размеру"),
+                2: _("по типу"),
+                3: _("по дате изменения"),
+            }
+            order_txt = _("по убыванию") if self.sort_reverse else _("по возрастанию")
+            msg = f"{_('Сортировка')}: {col_names.get(self.sort_col, '')}, {order_txt}"
+            self.SetStatusText(msg)
+            accessible_helper.speak(msg)
+
     def on_col_click(self, e):
         col = e.GetColumn()
-        if col == self.sort_col:
-            self.sort_reverse = not self.sort_reverse
-        else:
-            self.sort_col = col
-            self.sort_reverse = False
-        self.upd_ui(self.current_items, announce=False)
+        self.set_sort(col=col, toggle_if_same=True, announce=True)
 
     def refresh_files(self, announce=False):
         if not self.cur_rem:
@@ -2207,6 +2373,7 @@ class MainApp(wx.Frame):
             set_autostart_enabled(d.get_autostart())
             save_minimize_to_tray(d.get_minimize_to_tray())
             save_auto_update_enabled(d.get_auto_update())
+            save_logging_enabled(d.get_logging_enabled())
             save_hotkeys(d.get_hotkeys_map())
             self.apply_hotkeys()
 
@@ -2225,13 +2392,16 @@ class MainApp(wx.Frame):
 
                 if res == wx.YES:
                     d.Destroy()
+                    self._stop_ipc_listener()
                     self.mount_manager.unmount_all()
                     self.cleanup_temp_dir()
                     encrypt_config()
+                    _release_single_instance()
+                    extra_args = [x for x in sys.argv[1:] if x != "--wait-restart"] + ["--wait-restart"]
                     if getattr(sys, "frozen", False):
-                        subprocess.Popen([sys.executable] + sys.argv[1:])
+                        subprocess.Popen([sys.executable] + extra_args)
                     else:
-                        subprocess.Popen([sys.executable] + sys.argv)
+                        subprocess.Popen([sys.executable, os.path.abspath(__file__)] + extra_args)
                     self.Destroy()
                     return
                 reload_translations()
@@ -2337,6 +2507,11 @@ class MainApp(wx.Frame):
                 "q_used": lambda: self.on_q_used(None),
                 "q_free": lambda: self.on_q_free(None),
                 "transfers": lambda: self.on_show_transfers(None),
+                "sort_name": lambda: self.set_sort(col=0, toggle_if_same=True),
+                "sort_size": lambda: self.set_sort(col=1, toggle_if_same=True),
+                "sort_type": lambda: self.set_sort(col=2, toggle_if_same=True),
+                "sort_date": lambda: self.set_sort(col=3, toggle_if_same=True),
+                "sort_order": lambda: self.set_sort(reverse=not self.sort_reverse),
             }
             for action, fn in dispatch.items():
                 if hk.get(action, "").strip().upper() == combo_up:
@@ -2494,20 +2669,92 @@ class MainApp(wx.Frame):
         d.Destroy()
 
 
+_SINGLE_INSTANCE_MUTEX = None
+_MUTEX_NAME = "Local\\CloudExplorerSingleInstanceLock"
+
+
+def _acquire_single_instance(wait_restart=False):
+    global _SINGLE_INSTANCE_MUTEX
+    if os.name != "nt":
+        return True
+    attempts = 40 if wait_restart else 1
+    for _i in range(attempts):
+        h = ctypes.windll.kernel32.CreateMutexW(None, False, _MUTEX_NAME)
+        last_err = ctypes.windll.kernel32.GetLastError()
+        if h and last_err != 183:  # ERROR_ALREADY_EXISTS = 183
+            _SINGLE_INSTANCE_MUTEX = h
+            return True
+        if h:
+            ctypes.windll.kernel32.CloseHandle(h)
+        if not wait_restart:
+            return False
+        time.sleep(0.1)
+    return False
+
+
+def _release_single_instance():
+    global _SINGLE_INSTANCE_MUTEX
+    if _SINGLE_INSTANCE_MUTEX and os.name == "nt":
+        try:
+            ctypes.windll.kernel32.CloseHandle(_SINGLE_INSTANCE_MUTEX)
+        except Exception:
+            pass
+        _SINGLE_INSTANCE_MUTEX = None
+
+
+def _notify_existing_instance():
+    port_file = os.path.join(tempfile.gettempdir(), "ce_instance.port")
+    try:
+        if os.path.exists(port_file):
+            with open(port_file, "r", encoding="utf-8") as f:
+                port = int(f.read().strip())
+            with socket.create_connection(("127.0.0.1", port), timeout=1.5) as s:
+                s.sendall(b"RAISE\n")
+            return True
+    except Exception:
+        pass
+    return False
+
+
 if __name__ == "__main__":
+    logger.install_global_error_hooks()
     if len(sys.argv) >= 3 and sys.argv[1] == "--link":
-        handle_cli_link(sys.argv[2])
+        try:
+            handle_cli_link(sys.argv[2])
+        except Exception as ex:
+            logger.log_error(f"CLI --link error: {ex}", sys.exc_info())
     else:
-        a = wx.App()
-        decrypt_config()
-        reload_translations()
-        if not get_license_accepted():
-            lic = LicenseDlg(None)
-            if lic.ShowModal() != wx.ID_OK:
+        wait_restart = "--wait-restart" in sys.argv
+        if not _acquire_single_instance(wait_restart=wait_restart):
+            _notify_existing_instance()
+            sys.exit(0)
+        try:
+            a = wx.App()
+            decrypt_config()
+            logger.set_logging_enabled(get_logging_enabled())
+            reload_translations()
+            if not get_license_accepted():
+                lic = LicenseDlg(None)
+                if lic.ShowModal() != wx.ID_OK:
+                    lic.Destroy()
+                    encrypt_config()
+                    sys.exit(0)
                 lic.Destroy()
-                encrypt_config()
-                sys.exit(0)
-            lic.Destroy()
-            save_license_accepted(True)
-        MainApp().Show()
-        a.MainLoop()
+                save_license_accepted(True)
+            MainApp().Show()
+            a.MainLoop()
+        except Exception as ex:
+            logger.log_error(f"Fatal startup/runtime error: {ex}", sys.exc_info())
+            try:
+                if os.name == "nt":
+                    ctypes.windll.user32.MessageBoxW(
+                        None,
+                        f"Cloud Explorer error:\n{ex}\n\nLog: {logger.ERROR_LOG_FILE}",
+                        "Cloud Explorer",
+                        0x10,
+                    )
+            except Exception:
+                pass
+            sys.exit(1)
+        finally:
+            _release_single_instance()
