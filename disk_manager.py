@@ -581,6 +581,112 @@ class GenericProviderDlg(wx.Dialog):
         return name, params, missing
 
 
+class CryptSetupDlg(wx.Dialog):
+    """Диалог создания зашифрованного диска rclone (crypt) поверх любого облака."""
+
+    def __init__(self, parent, base_remotes):
+        super().__init__(
+            parent,
+            title=_("Создать зашифрованный диск (crypt)"),
+            size=(520, 490),
+            style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
+        )
+        self.base_remotes = list(base_remotes)
+        v = wx.BoxSizer(wx.VERTICAL)
+
+        info = wx.StaticText(
+            self,
+            label=_(
+                "Файлы шифруются локально перед отправкой в облако. "
+                "Если забыть пароль или соль, расшифровать данные невозможно."
+            ),
+        )
+        info.Wrap(480)
+        v.Add(info, 0, wx.ALL, 10)
+
+        v.Add(wx.StaticText(self, label=_("Базовое облако:")), 0, wx.LEFT | wx.RIGHT, 10)
+        self.cmb_base = wx.ComboBox(self, choices=self.base_remotes, style=wx.CB_READONLY)
+        if self.base_remotes:
+            self.cmb_base.SetSelection(0)
+        v.Add(self.cmb_base, 0, wx.EXPAND | wx.ALL, 6)
+
+        v.Add(wx.StaticText(self, label=_("Папка в базовом облаке:")), 0, wx.LEFT | wx.RIGHT, 10)
+        self.txt_folder = wx.TextCtrl(self, value="Encrypted")
+        v.Add(self.txt_folder, 0, wx.EXPAND | wx.ALL, 6)
+
+        v.Add(wx.StaticText(self, label=_("Имя зашифрованного диска:")), 0, wx.LEFT | wx.RIGHT, 10)
+        default_name = f"{self.base_remotes[0]}_crypt" if self.base_remotes else "cloud_crypt"
+        self.txt_name = wx.TextCtrl(self, value=default_name)
+        v.Add(self.txt_name, 0, wx.EXPAND | wx.ALL, 6)
+
+        v.Add(wx.StaticText(self, label=_("Пароль шифрования:")), 0, wx.LEFT | wx.RIGHT, 10)
+        self.txt_pass = wx.TextCtrl(self, style=wx.TE_PASSWORD)
+        v.Add(self.txt_pass, 0, wx.EXPAND | wx.ALL, 6)
+
+        v.Add(wx.StaticText(self, label=_("Повторите пароль:")), 0, wx.LEFT | wx.RIGHT, 10)
+        self.txt_pass_confirm = wx.TextCtrl(self, style=wx.TE_PASSWORD)
+        v.Add(self.txt_pass_confirm, 0, wx.EXPAND | wx.ALL, 6)
+
+        v.Add(wx.StaticText(self, label=_("Соль (второй пароль, необязательно):")), 0, wx.LEFT | wx.RIGHT, 10)
+        self.txt_salt = wx.TextCtrl(self, style=wx.TE_PASSWORD)
+        v.Add(self.txt_salt, 0, wx.EXPAND | wx.ALL, 6)
+
+        v.Add(wx.StaticText(self, label=_("Шифрование имён файлов и папок:")), 0, wx.LEFT | wx.RIGHT, 10)
+        self.enc_values = ["standard", "obfuscate", "off"]
+        self.cmb_enc = wx.ComboBox(
+            self,
+            choices=[
+                _("Полное (standard, рекомендуется)"),
+                _("Обфускация (obfuscate)"),
+                _("Не шифровать имена (off)"),
+            ],
+            style=wx.CB_READONLY,
+        )
+        self.cmb_enc.SetSelection(0)
+        v.Add(self.cmb_enc, 0, wx.EXPAND | wx.ALL, 6)
+
+        btns = self.CreateButtonSizer(wx.OK | wx.CANCEL)
+        v.Add(btns, 0, wx.ALIGN_CENTER | wx.ALL, 10)
+        self.SetSizer(v)
+
+        ok_btn = self.FindWindowById(wx.ID_OK)
+        cancel_btn = self.FindWindowById(wx.ID_CANCEL)
+        if ok_btn:
+            ok_btn.SetLabel(_("Создать"))
+        if cancel_btn:
+            cancel_btn.SetLabel(_("Отмена"))
+
+        self.cmb_base.Bind(wx.EVT_COMBOBOX, self._on_base_changed)
+        apply_theme(self)
+
+    def _on_base_changed(self, e):
+        sel = self.cmb_base.GetStringSelection()
+        if sel:
+            cur = self.txt_name.GetValue().strip()
+            if not cur or cur.endswith("_crypt"):
+                self.txt_name.SetValue(f"{sel}_crypt")
+
+    def get_values(self):
+        sel_idx = self.cmb_base.GetSelection()
+        base = self.base_remotes[sel_idx] if sel_idx != wx.NOT_FOUND else ""
+        folder = self.txt_folder.GetValue().strip().strip("/\\")
+        name = self.txt_name.GetValue().strip().rstrip(":")
+        pw = self.txt_pass.GetValue()
+        pw2 = self.txt_pass_confirm.GetValue()
+        salt = self.txt_salt.GetValue()
+        enc_idx = self.cmb_enc.GetSelection()
+        enc_mode = self.enc_values[enc_idx] if enc_idx != wx.NOT_FOUND else "standard"
+        return {
+            "base": base,
+            "folder": folder,
+            "name": name,
+            "password": pw,
+            "password_confirm": pw2,
+            "salt": salt,
+            "filename_encryption": enc_mode,
+        }
+
+
 class DiskManager(wx.Dialog):
     def __init__(self, parent):
         super().__init__(parent, title=_("Управление аккаунтами"), size=(580, 520), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
@@ -604,9 +710,11 @@ class DiskManager(wx.Dialog):
         self.btn_up = wx.Button(p, label=_("Поднять вверх"))
         self.btn_down = wx.Button(p, label=_("Опустить вниз"))
         self.btn_reauth = wx.Button(p, label=_("Переавторизовать"))
+        self.btn_crypt = wx.Button(p, label=_("Зашифрованный диск (crypt)..."))
         h2.Add(self.btn_up, 1, wx.ALL, 4)
         h2.Add(self.btn_down, 1, wx.ALL, 4)
         h2.Add(self.btn_reauth, 1, wx.ALL, 4)
+        h2.Add(self.btn_crypt, 1, wx.ALL, 4)
 
         self.btn_close = wx.Button(p, wx.ID_CLOSE, _("Закрыть"))
 
@@ -625,6 +733,7 @@ class DiskManager(wx.Dialog):
         self.btn_up.Bind(wx.EVT_BUTTON, self.on_move_up)
         self.btn_down.Bind(wx.EVT_BUTTON, self.on_move_down)
         self.btn_reauth.Bind(wx.EVT_BUTTON, self.on_reconnect)
+        self.btn_crypt.Bind(wx.EVT_BUTTON, self.on_add_crypt)
         self.btn_close.Bind(wx.EVT_BUTTON, lambda e: self.EndModal(wx.ID_CLOSE))
         self.list.Bind(wx.EVT_LISTBOX, lambda e: self._update_mount_button_label())
         self.Bind(wx.EVT_CHAR_HOOK, self.on_char_hook)
@@ -709,6 +818,72 @@ class DiskManager(wx.Dialog):
         parent = self.GetParent()
         if parent and hasattr(parent, "mount_or_unmount_remote"):
             parent.mount_or_unmount_remote(remote_name, parent_win=self, on_change=self.refresh)
+
+    def on_add_crypt(self, e):
+        base_remotes = [r for r in self._ordered_remotes if get_remote_type(r) != "crypt"]
+        if not base_remotes:
+            self.show_short_message(
+                _("Шифрование (crypt)"),
+                _("Сначала добавьте хотя бы одно обычное облако (например Яндекс.Диск или Google Drive)."),
+                wx.ICON_WARNING,
+            )
+            return
+
+        dlg = CryptSetupDlg(self, base_remotes)
+        while True:
+            if dlg.ShowModal() != wx.ID_OK:
+                dlg.Destroy()
+                return
+            vals = dlg.get_values()
+            name = vals["name"]
+            if not validate_remote_name(name):
+                self.show_short_message(_("Ошибка"), _("Недопустимое имя диска."), wx.ICON_ERROR)
+                continue
+            if self.remote_name_exists(name):
+                self.show_short_message(_("Ошибка"), _("Диск с таким именем уже существует."), wx.ICON_WARNING)
+                continue
+            if not vals["password"]:
+                self.show_short_message(_("Ошибка"), _("Введите пароль шифрования."), wx.ICON_WARNING)
+                continue
+            if vals["password"] != vals["password_confirm"]:
+                self.show_short_message(_("Ошибка"), _("Пароли не совпадают."), wx.ICON_WARNING)
+                continue
+            break
+        dlg.Destroy()
+
+        base = vals["base"]
+        folder = vals["folder"]
+        target_remote = f"{base}:{folder}" if folder else f"{base}:"
+        if folder:
+            run_rclone_full(["mkdir", target_remote], timeout=60)
+
+        cmd = [
+            "config", "create", name, "crypt", "--obscure",
+            f"remote={target_remote}",
+            f"password={vals['password']}",
+            f"filename_encryption={vals['filename_encryption']}",
+            "directory_name_encryption=" + ("true" if vals["filename_encryption"] != "off" else "false"),
+        ]
+        if vals["salt"]:
+            cmd.append(f"password2={vals['salt']}")
+
+        out_unused, stderr, code = run_rclone_full(cmd, timeout=30)
+        if code != 0:
+            self.show_short_message(
+                _("Ошибка"),
+                f"{_('Не удалось создать зашифрованный диск')}:\n{stderr or 'rclone error'}",
+                wx.ICON_ERROR,
+            )
+            return
+
+        save_config_now()
+        append_remote_to_order(name)
+        self.refresh()
+        accessible_helper.speak(f"{_('Создан зашифрованный диск')}: {name}")
+        self.show_short_message(
+            _("Шифрование (crypt)"),
+            f"{_('Зашифрованный диск создан')}: {name}:\n({target_remote})",
+        )
 
     def on_move_up(self, e):
         sel = self.list.GetSelection()
@@ -1010,11 +1185,17 @@ class DiskManager(wx.Dialog):
                     "config", "create",
                     name,
                     "mailru",
+                    "--obscure",
                     "user", user,
                     "pass", password
                 ])
                 if code != 0:
-                    raise RuntimeError(stderr or stdout or "rclone error")
+                    err_raw = stderr or stdout or "rclone error"
+                    if "401" in err_raw or "authsrpcomplete" in err_raw.lower():
+                        raise RuntimeError(
+                            _("Неверный логин или пароль приложения Mail.ru (ошибка 401). Используйте пароль для внешнего приложения Mail.ru.")
+                        )
+                    raise RuntimeError(err_raw)
 
                 append_remote_to_order(name)
                 save_config_now()
@@ -1025,6 +1206,7 @@ class DiskManager(wx.Dialog):
                 d.Destroy()
                 return
             except Exception as ex:
+                logger.log_error(f"Mail.ru auth failed ({name}): {ex}")
                 self.show_short_message(_("Ошибка"), f"{_('Не удалось добавить Mail.ru')}:\n{ex}", wx.ICON_ERROR)
                 d.Destroy()
                 return
@@ -1070,13 +1252,14 @@ class DiskManager(wx.Dialog):
                     "config", "create",
                     name,
                     "mega",
+                    "--obscure",
                     "user", user,
                     "pass", password
                 ])
                 if code != 0:
                     raise RuntimeError(stderr or stdout or "rclone error")
 
-                _, check_err, check_code = run_rclone_full(["lsd", f"{name}:", "--max-depth", "1"])
+                check_out, check_err, check_code = run_rclone_full(["lsd", f"{name}:", "--max-depth", "1"])
                 if check_code != 0:
                     raise RuntimeError(check_err or "validation failed")
 
@@ -1227,7 +1410,7 @@ class DiskManager(wx.Dialog):
                     errors="ignore",
                 )
                 state["proc"] = proc
-                _, stderr = proc.communicate()
+                stdout_unused, stderr = proc.communicate()
 
                 if state["cancelled"]:
                     err_msg = ""

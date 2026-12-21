@@ -41,6 +41,11 @@ from settings import (
     save_sort_settings,
     get_logging_enabled,
     save_logging_enabled,
+    get_rclone_channel,
+    save_rclone_channel,
+    get_transfer_settings,
+    save_transfer_settings,
+    get_global_transfer_flags,
     parse_hotkey_str,
     parse_win_hotkey,
     format_key_event,
@@ -81,14 +86,19 @@ import logger
 
 
 class PropertiesDlg(wx.Dialog):
-    def __init__(self, parent, text):
-        super().__init__(parent, title=_("Свойства"), size=(520, 360))
+    def __init__(self, parent, text, remote_path=None, extra_flags=None):
+        super().__init__(parent, title=_("Свойства"), size=(540, 400), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        self._base_text = text
 
         v = wx.BoxSizer(wx.VERTICAL)
 
+        display_text = text
+        if remote_path:
+            display_text = f"{text}\n\n{_('Контрольные суммы')}: {_('вычисление...')}"
+
         self.editor = wx.TextCtrl(
             self,
-            value=text,
+            value=display_text,
             style=wx.TE_MULTILINE | wx.TE_READONLY
         )
         v.Add(self.editor, 1, wx.EXPAND | wx.ALL, 10)
@@ -101,12 +111,204 @@ class PropertiesDlg(wx.Dialog):
         self.Bind(wx.EVT_CHAR_HOOK, self.on_char_hook)
         apply_theme(self)
 
+        if remote_path:
+            threading.Thread(
+                target=self._fetch_hashes,
+                args=(remote_path, list(extra_flags or [])),
+                daemon=True,
+            ).start()
+
+    def _fetch_hashes(self, remote_path, extra_flags):
+        args = ["lsjson", "--hash", "--stat", *extra_flags, remote_path]
+        out, err_unused, code = run_rclone_full(args, timeout=45)
+        hash_lines = []
+        if code == 0 and out:
+            try:
+                info = json.loads(out)
+                hashes = info.get("Hashes") if isinstance(info, dict) else None
+                if isinstance(hashes, dict):
+                    for k, val in hashes.items():
+                        if val:
+                            hash_lines.append(f"{k.upper()}: {val}")
+            except Exception:
+                pass
+        if hash_lines:
+            new_text = f"{self._base_text}\n\n{_('Контрольные суммы')}:\n" + "\n".join(hash_lines)
+        else:
+            new_text = f"{self._base_text}\n\n{_('Контрольные суммы')}: {_('не поддерживаются или недоступны')}"
+        wx.CallAfter(self._update_editor_text, new_text)
+
+    def _update_editor_text(self, new_text):
+        if self and not self.IsBeingDeleted() and self.editor:
+            pos = self.editor.GetInsertionPoint()
+            self.editor.ChangeValue(new_text)
+            self.editor.SetInsertionPoint(min(pos, len(new_text)))
+
     def on_char_hook(self, e):
         key = e.GetKeyCode()
         if key == wx.WXK_ESCAPE:
             self.Close()
         else:
             e.Skip()
+
+
+class PublicLinkExpireDlg(wx.Dialog):
+    """Диалог выбора срока действия публичной ссылки rclone."""
+
+    def __init__(self, parent):
+        super().__init__(parent, title=_("Публичная ссылка со сроком"), size=(400, 185), style=wx.DEFAULT_DIALOG_STYLE)
+        v = wx.BoxSizer(wx.VERTICAL)
+        v.Add(wx.StaticText(self, label=_("Срок действия ссылки (например 1h, 1d, 7d, 30d):")), 0, wx.ALL, 10)
+        self._presets = ["1h", "1d", "7d", "30d"]
+        labels = [
+            f"1h ({_('1 час')})",
+            f"1d ({_('1 день')})",
+            f"7d ({_('7 дней')})",
+            f"30d ({_('30 дней')})",
+        ]
+        self.combo = wx.ComboBox(self, value="7d", choices=labels, style=wx.CB_DROPDOWN)
+        self.combo.SetSelection(2)
+        v.Add(self.combo, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 10)
+        btns = self.CreateButtonSizer(wx.OK | wx.CANCEL)
+        v.Add(btns, 0, wx.ALIGN_CENTER | wx.ALL, 12)
+        self.SetSizer(v)
+        ok_btn = self.FindWindowById(wx.ID_OK)
+        cancel_btn = self.FindWindowById(wx.ID_CANCEL)
+        if ok_btn:
+            ok_btn.SetLabel(_("ОК"))
+        if cancel_btn:
+            cancel_btn.SetLabel(_("Отмена"))
+        apply_theme(self)
+
+    def get_duration(self):
+        sel = self.combo.GetSelection()
+        if 0 <= sel < len(self._presets) and "(" in self.combo.GetValue():
+            return self._presets[sel]
+        return self.combo.GetValue().strip().split()[0] if self.combo.GetValue().strip() else "7d"
+
+
+class DedupeDlg(wx.Dialog):
+    """Диалог параметров поиска и обработки дубликатов (rclone dedupe)."""
+
+    def __init__(self, parent, remote_name, cur_path):
+        super().__init__(parent, title=_("Поиск и удаление дубликатов"), size=(480, 340), style=wx.DEFAULT_DIALOG_STYLE)
+        v = wx.BoxSizer(wx.VERTICAL)
+
+        scope_label = f"{remote_name}:/{cur_path}" if cur_path else f"{remote_name}:/"
+        v.Add(wx.StaticText(self, label=_("Область проверки:")), 0, wx.LEFT | wx.TOP, 10)
+        self.scope_combo = wx.ComboBox(
+            self,
+            choices=[
+                f"{_('Текущая папка')} ({scope_label})",
+                f"{_('Весь диск')} ({remote_name}:/)",
+            ],
+            style=wx.CB_READONLY,
+        )
+        self.scope_combo.SetSelection(0)
+        v.Add(self.scope_combo, 0, wx.EXPAND | wx.ALL, 8)
+
+        v.Add(wx.StaticText(self, label=_("Как искать дубликаты:")), 0, wx.LEFT | wx.TOP, 6)
+        self.by_hash_combo = wx.ComboBox(
+            self,
+            choices=[
+                _("По имени файла (актуально для Google Диска)"),
+                _("По содержимому / хешу (--by-hash)"),
+            ],
+            style=wx.CB_READONLY,
+        )
+        self.by_hash_combo.SetSelection(0)
+        v.Add(self.by_hash_combo, 0, wx.EXPAND | wx.ALL, 8)
+
+        v.Add(wx.StaticText(self, label=_("Действие с дубликатами:")), 0, wx.LEFT | wx.TOP, 6)
+        self.modes = ["list", "rename", "newest", "oldest", "largest", "smallest", "skip"]
+        mode_labels = [
+            _("Только показать список (безопасно, без удаления)"),
+            _("Переименовать дубликаты (добавить суффикс)"),
+            _("Оставить самый новый, остальные удалить"),
+            _("Оставить самый старый, остальные удалить"),
+            _("Оставить самый большой, остальные удалить"),
+            _("Оставить самый маленький, остальные удалить"),
+            _("Удалить только полностью одинаковые (skip)"),
+        ]
+        self.mode_combo = wx.ComboBox(self, choices=mode_labels, style=wx.CB_READONLY)
+        self.mode_combo.SetSelection(0)
+        v.Add(self.mode_combo, 0, wx.EXPAND | wx.ALL, 8)
+
+        btns = self.CreateButtonSizer(wx.OK | wx.CANCEL)
+        v.Add(btns, 0, wx.ALIGN_CENTER | wx.ALL, 10)
+        self.SetSizer(v)
+        ok_btn = self.FindWindowById(wx.ID_OK)
+        cancel_btn = self.FindWindowById(wx.ID_CANCEL)
+        if ok_btn:
+            ok_btn.SetLabel(_("Выполнить"))
+        if cancel_btn:
+            cancel_btn.SetLabel(_("Отмена"))
+        apply_theme(self)
+
+    def get_options(self):
+        full_disk = self.scope_combo.GetSelection() == 1
+        by_hash = self.by_hash_combo.GetSelection() == 1
+        idx = self.mode_combo.GetSelection()
+        mode = self.modes[idx] if idx != wx.NOT_FOUND else "list"
+        return full_disk, by_hash, mode
+
+
+class SyncDlg(wx.Dialog):
+    """Диалог синхронизации локальной папки и облака (rclone sync)."""
+
+    def __init__(self, parent, remote_dir):
+        super().__init__(parent, title=_("Синхронизация с папкой ПК"), size=(500, 320), style=wx.DEFAULT_DIALOG_STYLE)
+        v = wx.BoxSizer(wx.VERTICAL)
+
+        v.Add(wx.StaticText(self, label=f"{_('Папка в облаке')}: {remote_dir}"), 0, wx.ALL, 10)
+        v.Add(wx.StaticText(self, label=_("Локальная папка на ПК:")), 0, wx.LEFT | wx.RIGHT, 10)
+        h_dir = wx.BoxSizer(wx.HORIZONTAL)
+        self.txt_dir = wx.TextCtrl(self)
+        self.btn_browse = wx.Button(self, label=_("Обзор..."))
+        h_dir.Add(self.txt_dir, 1, wx.RIGHT, 6)
+        h_dir.Add(self.btn_browse, 0)
+        v.Add(h_dir, 0, wx.EXPAND | wx.ALL, 8)
+
+        v.Add(wx.StaticText(self, label=_("Направление синхронизации:")), 0, wx.LEFT | wx.TOP, 6)
+        self.dir_combo = wx.ComboBox(
+            self,
+            choices=[
+                _("ПК → Облако (облачная папка станет точной копией ПК)"),
+                _("Облако → ПК (папка на ПК станет точной копией облака)"),
+            ],
+            style=wx.CB_READONLY,
+        )
+        self.dir_combo.SetSelection(0)
+        v.Add(self.dir_combo, 0, wx.EXPAND | wx.ALL, 8)
+
+        warn = wx.StaticText(
+            self,
+            label=_("Внимание: лишние файлы в папке-получателе, которых нет в источнике, будут удалены!"),
+        )
+        warn.Wrap(460)
+        v.Add(warn, 0, wx.LEFT | wx.RIGHT | wx.TOP, 10)
+
+        btns = self.CreateButtonSizer(wx.OK | wx.CANCEL)
+        v.Add(btns, 0, wx.ALIGN_CENTER | wx.ALL, 10)
+        self.SetSizer(v)
+
+        ok_btn = self.FindWindowById(wx.ID_OK)
+        cancel_btn = self.FindWindowById(wx.ID_CANCEL)
+        if ok_btn:
+            ok_btn.SetLabel(_("Синхронизировать"))
+        if cancel_btn:
+            cancel_btn.SetLabel(_("Отмена"))
+        self.btn_browse.Bind(wx.EVT_BUTTON, self._on_browse)
+        apply_theme(self)
+
+    def _on_browse(self, e):
+        d = wx.DirDialog(self, _("Выберите локальную папку"))
+        if d.ShowModal() == wx.ID_OK:
+            self.txt_dir.SetValue(d.GetPath())
+        d.Destroy()
+
+    def get_values(self):
+        return self.txt_dir.GetValue().strip(), self.dir_combo.GetSelection() == 0
 
 
 class CloudDropTarget(wx.FileDropTarget):
@@ -644,6 +846,7 @@ class MainApp(wx.Frame):
         self.current_items = []
         self.clipboard_entry = None
         self._list_req_id = 0
+        self.drive_view_mode = "normal"
         self.sort_col, self.sort_reverse = get_sort_settings()
         self.mount_manager = MountManager()
         self.tray_icon = None
@@ -663,6 +866,8 @@ class MainApp(wx.Frame):
         self.m_mkdir = self.file_menu.Append(wx.ID_ANY, _("Создать папку") + "\tCtrl+Shift+N")
         self.m_search = self.file_menu.Append(wx.ID_ANY, _("Поиск") + "\tCtrl+F")
         self.file_menu.AppendSeparator()
+        self.m_sync = self.file_menu.Append(wx.ID_ANY, _("Синхронизировать с папкой ПК..."))
+        self.m_dedupe = self.file_menu.Append(wx.ID_ANY, _("Поиск и удаление дубликатов..."))
         self.m_cleanup_trash = self.file_menu.Append(wx.ID_ANY, _("Корзина"))
         self.file_menu.AppendSeparator()
         self.m_settings = self.file_menu.Append(wx.ID_ANY, _("Настройки"))
@@ -686,6 +891,16 @@ class MainApp(wx.Frame):
         self.m_q_used = self.quota_menu.Append(2002, _("Занято") + "\tCtrl+2")
         self.m_q_free = self.quota_menu.Append(2003, _("Свободно") + "\tCtrl+3")
         self.m_quota_sub = self.view_menu.AppendSubMenu(self.quota_menu, _("Объём диска"))
+
+        self.drive_menu = wx.Menu()
+        self.m_drive_normal = self.drive_menu.AppendRadioItem(2040, _("Мой диск"))
+        self.m_drive_shared = self.drive_menu.AppendRadioItem(2041, _("Доступные мне"))
+        self.m_drive_starred = self.drive_menu.AppendRadioItem(2042, _("Избранные"))
+        self.m_drive_trash = self.drive_menu.AppendRadioItem(2043, _("Корзина Google Диска"))
+        self.drive_menu.AppendSeparator()
+        self.m_drive_untrash = self.drive_menu.Append(2044, _("Восстановить из корзины"))
+        self.m_drive_shared_drives = self.drive_menu.Append(2045, _("Общие диски Google Workspace..."))
+        self.m_drive_sub = self.view_menu.AppendSubMenu(self.drive_menu, _("Google Диск"))
 
         self.view_menu.AppendSeparator()
         self.m_refresh = self.view_menu.Append(wx.ID_ANY, _("Обновить") + "\tF5")
@@ -749,6 +964,8 @@ class MainApp(wx.Frame):
         self.Bind(wx.EVT_MENU, self.on_mkdir, self.m_mkdir)
         self.Bind(wx.EVT_MENU, lambda e: self.refresh_files(announce=True), self.m_refresh)
         self.Bind(wx.EVT_MENU, self.on_search, self.m_search)
+        self.Bind(wx.EVT_MENU, self.on_sync_folder, self.m_sync)
+        self.Bind(wx.EVT_MENU, self.on_dedupe, self.m_dedupe)
         self.Bind(wx.EVT_MENU, self.on_cleanup_trash, self.m_cleanup_trash)
         self.Bind(wx.EVT_MENU, self.on_settings, self.m_settings)
         self.Bind(wx.EVT_MENU, self.on_show_transfers, self.m_show_transfers)
@@ -787,6 +1004,13 @@ class MainApp(wx.Frame):
         self.Bind(wx.EVT_MENU, lambda e: self.set_sort(col=1, toggle_if_same=True), id=2028)
         self.Bind(wx.EVT_MENU, lambda e: self.set_sort(col=2, toggle_if_same=True), id=2029)
         self.Bind(wx.EVT_MENU, lambda e: self.set_sort(col=3, toggle_if_same=True), id=2030)
+        self.Bind(wx.EVT_MENU, self.on_delete_permanent_hotkey, id=2035)
+        self.Bind(wx.EVT_MENU, lambda e: self.set_drive_view_mode("normal"), id=2040)
+        self.Bind(wx.EVT_MENU, lambda e: self.set_drive_view_mode("shared_with_me"), id=2041)
+        self.Bind(wx.EVT_MENU, lambda e: self.set_drive_view_mode("starred_only"), id=2042)
+        self.Bind(wx.EVT_MENU, lambda e: self.set_drive_view_mode("trashed_only"), id=2043)
+        self.Bind(wx.EVT_MENU, self.on_untrash_selected, id=2044)
+        self.Bind(wx.EVT_MENU, self.on_list_shared_drives, id=2045)
 
         self.Bind(wx.EVT_CLOSE, self.on_exit)
         self.Bind(wx.EVT_ICONIZE, self.on_iconize)
@@ -937,6 +1161,7 @@ class MainApp(wx.Frame):
             "mkdir": 2007,
             "download": 2008,
             "delete": 2009,
+            "delete_permanent": 2035,
             "copy": 2010,
             "cut": 2011,
             "paste": 2012,
@@ -1047,10 +1272,19 @@ class MainApp(wx.Frame):
         self.m_refresh.SetItemLabel(_("Обновить") + "\tF5")
         self.m_search.SetItemLabel(_("Поиск") + "\tCtrl+F")
         self.m_settings.SetItemLabel(_("Настройки"))
+        self.m_sync.SetItemLabel(_("Синхронизировать с папкой ПК..."))
+        self.m_dedupe.SetItemLabel(_("Поиск и удаление дубликатов..."))
         self.m_show_transfers.SetItemLabel(_("Показать окна передач") + "\tCtrl+4")
         self.m_minimize_tray.SetItemLabel(_("Свернуть или показать окно (трей)") + "\tCtrl+M")
         self.m_sort_sub.SetItemLabel(_("Сортировка"))
         self.m_quota_sub.SetItemLabel(_("Объём диска"))
+        self.m_drive_sub.SetItemLabel(_("Google Диск"))
+        self.m_drive_normal.SetItemLabel(_("Мой диск"))
+        self.m_drive_shared.SetItemLabel(_("Доступные мне"))
+        self.m_drive_starred.SetItemLabel(_("Избранные"))
+        self.m_drive_trash.SetItemLabel(_("Корзина Google Диска"))
+        self.m_drive_untrash.SetItemLabel(_("Восстановить из корзины"))
+        self.m_drive_shared_drives.SetItemLabel(_("Общие диски Google Workspace..."))
         self.m_help.SetItemLabel(_("Справка") + "\tF1")
         self.m_check_app_update.SetItemLabel(_("Проверить обновление программы"))
         self.m_check_rclone_update.SetItemLabel(_("Проверить обновление rclone"))
@@ -1117,9 +1351,62 @@ class MainApp(wx.Frame):
         elif rtype == "mailru":
             self.m_cleanup_trash.SetItemLabel(_("Очистить корзину Mail.ru"))
             self.m_cleanup_trash.Enable(True)
+        elif self.cur_rem and get_remote_type(self.cur_rem) == "drive":
+            self.m_cleanup_trash.SetItemLabel(_("Очистить корзину Google Диска"))
+            self.m_cleanup_trash.Enable(True)
         else:
             self.m_cleanup_trash.SetItemLabel(_("Корзина"))
             self.m_cleanup_trash.Enable(False)
+
+        is_drive = bool(self.cur_rem and get_remote_type(self.cur_rem) == "drive")
+        has_rem = bool(self.cur_rem)
+        self.m_sync.Enable(has_rem)
+        self.m_dedupe.Enable(has_rem)
+        for item_id in (2040, 2041, 2042, 2043, 2045):
+            self.drive_menu.Enable(item_id, is_drive)
+        self.drive_menu.Enable(2044, is_drive and self.drive_view_mode == "trashed_only")
+        mode_map = {
+            "normal": self.m_drive_normal,
+            "shared_with_me": self.m_drive_shared,
+            "starred_only": self.m_drive_starred,
+            "trashed_only": self.m_drive_trash,
+        }
+        radio = mode_map.get(self.drive_view_mode, self.m_drive_normal)
+        radio.Check(True)
+
+    def _drive_scope_flags(self, remote_name=None):
+        rem = remote_name or self.cur_rem
+        if not rem or get_remote_type(rem) != "drive":
+            return []
+        if self.drive_view_mode == "shared_with_me":
+            return ["--drive-shared-with-me"]
+        if self.drive_view_mode == "starred_only":
+            return ["--drive-starred-only"]
+        if self.drive_view_mode == "trashed_only":
+            return ["--drive-trashed-only"]
+        return []
+
+    def _append_transfer_flags(self, args, remotes=None):
+        rtypes = [get_remote_type(r) for r in (remotes or []) if r]
+        return list(args) + get_global_transfer_flags(rtypes)
+
+    def _drive_mode_label(self):
+        labels = {
+            "shared_with_me": _("Доступные мне"),
+            "starred_only": _("Избранные"),
+            "trashed_only": _("Корзина Google Диска"),
+        }
+        return labels.get(self.drive_view_mode, "")
+
+    def set_drive_view_mode(self, mode):
+        if not self.cur_rem or get_remote_type(self.cur_rem) != "drive":
+            return
+        self.drive_view_mode = mode if mode in ("normal", "shared_with_me", "starred_only", "trashed_only") else "normal"
+        self.cur_path = ""
+        self.update_trash_menu_state()
+        lbl = self._drive_mode_label() or _("Мой диск")
+        accessible_helper.speak(lbl)
+        self.refresh_files(announce=True)
 
     def refresh_remotes(self):
         prev_rem = self.cur_rem
@@ -1146,6 +1433,7 @@ class MainApp(wx.Frame):
         sel = self.choice.GetStringSelection()
         self.cur_rem = sel.rstrip(':') if sel else ""
         self.cur_path = ""
+        self.drive_view_mode = "normal"
         self.quota_data = {}
         self.update_trash_menu_state()
         self.refresh_files(announce=True)
@@ -1262,12 +1550,17 @@ class MainApp(wx.Frame):
         target_rem = self.cur_rem
         target_path = self.cur_path
 
-        self.path_lbl.SetLabel(f"{target_rem}:/{target_path}")
+        mode_tag = self._drive_mode_label()
+        path_text = f"{target_rem}:/{target_path}"
+        if mode_tag:
+            path_text = f"{path_text} [{mode_tag}]"
+        self.path_lbl.SetLabel(path_text)
         self.SetStatusText(_("Загрузка..."))
+        scope_flags = self._drive_scope_flags(target_rem)
 
         def go():
-            out, stderr, code = run_rclone_full(["lsjson", f"{target_rem}:{target_path}"])
-            if req_id != self._list_req_id or self.IsBeingDeleted():
+            out, stderr, code = run_rclone_full(["lsjson", *scope_flags, f"{target_rem}:{target_path}"])
+            if req_id != self._list_req_id or (not self) or self.IsBeingDeleted():
                 return
             if code != 0:
                 wx.CallAfter(self._on_list_error, stderr or _("Ошибка чтения папки"), req_id)
@@ -1449,6 +1742,8 @@ class MainApp(wx.Frame):
     def download_item_to_local_path(self, item, local_target, title, on_finish_callback=None, auto_close_on_finish=False):
         if not item:
             return
+        rem = self.item_remote(item)
+        scope_flags = self._drive_scope_flags(rem)
         if self.item_is_dir(item):
             os.makedirs(local_target, exist_ok=True)
             args = [
@@ -1456,6 +1751,7 @@ class MainApp(wx.Frame):
                 "--config",
                 CONF_PATH,
                 "copy",
+                *scope_flags,
                 self.item_remote_path(item),
                 local_target
             ]
@@ -1466,9 +1762,11 @@ class MainApp(wx.Frame):
                 "--config",
                 CONF_PATH,
                 "copyto",
+                *scope_flags,
                 self.item_remote_path(item),
                 local_target
             ]
+        args = self._append_transfer_flags(args, [rem])
 
         self.create_transfer_dialog(
             title,
@@ -1587,14 +1885,41 @@ class MainApp(wx.Frame):
         if not is_dir and size_text:
             lines.append(f"{_('Размер')}: {size_text}")
         lines.append(f"{_('Изменен')}: {mod_time}")
-        dlg = PropertiesDlg(self, "\n".join(lines))
+        scope_flags = self._drive_scope_flags(self.item_remote(item))
+        dlg = PropertiesDlg(
+            self,
+            "\n".join(lines),
+            remote_path=full_path if not is_dir else None,
+            extra_flags=scope_flags,
+        )
         dlg.ShowModal()
         dlg.Destroy()
 
-    def do_public_link_item(self, item):
+    def do_public_link_item(self, item, expire="", unlink=False):
         if not item:
             return
-        stdout, stderr, code = run_rclone_full(["link", self.item_remote_path(item)])
+        rem = self.item_remote(item)
+        cmd = ["link", *self._drive_scope_flags(rem)]
+        if unlink:
+            cmd.append("--unlink")
+        elif expire:
+            cmd.extend(["--expire", expire])
+        cmd.append(self.item_remote_path(item))
+
+        stdout, stderr, code = run_rclone_full(cmd)
+        if unlink:
+            if code != 0:
+                detail = (stderr or stdout or _("не поддерживается")).strip()
+                msg = f"{_('Не удалось удалить публичную ссылку')}:\n{detail}"
+                self.SetStatusText(msg)
+                accessible_helper.speak(_("Не удалось удалить публичную ссылку"))
+                wx.MessageBox(msg, _("Ошибка"), wx.OK | wx.ICON_ERROR, parent=self)
+            else:
+                msg = _("Публичная ссылка удалена")
+                self.SetStatusText(msg)
+                accessible_helper.speak(msg)
+            return
+
         link = ""
         for line in (stdout or "").splitlines():
             s = line.strip()
@@ -1621,6 +1946,17 @@ class MainApp(wx.Frame):
             accessible_helper.speak(msg)
             wx.MessageBox(f"{msg}\n\n{link}", _("Ошибка"), wx.OK | wx.ICON_WARNING, parent=self)
 
+    def do_public_link_expire(self, item):
+        if not item:
+            return
+        d = PublicLinkExpireDlg(self)
+        if d.ShowModal() == wx.ID_OK:
+            duration = d.get_duration()
+            d.Destroy()
+            self.do_public_link_item(item, expire=duration)
+        else:
+            d.Destroy()
+
     def do_download_items(self, items):
         if not items:
             return
@@ -1635,27 +1971,38 @@ class MainApp(wx.Frame):
             name = self.item_name(item)
             if not name:
                 continue
+            rem = self.item_remote(item)
+            scope_flags = self._drive_scope_flags(rem)
             if self.item_is_dir(item):
                 local_target = os.path.join(dest_dir, name)
                 os.makedirs(local_target, exist_ok=True)
-                args = [RCLONE_EXE, "--config", CONF_PATH, "copy", self.item_remote_path(item), local_target]
+                args = [RCLONE_EXE, "--config", CONF_PATH, "copy", *scope_flags, self.item_remote_path(item), local_target]
             else:
-                args = [RCLONE_EXE, "--config", CONF_PATH, "copyto", self.item_remote_path(item), os.path.join(dest_dir, name)]
+                args = [RCLONE_EXE, "--config", CONF_PATH, "copyto", *scope_flags, self.item_remote_path(item), os.path.join(dest_dir, name)]
+            args = self._append_transfer_flags(args, [rem])
             self.create_transfer_dialog(f"{_('Скачивание')}: {name}", args, refresh_after=False)
 
     def do_download_item(self, item):
         if item:
             self.do_download_items([item])
 
-    def do_delete_items(self, items, refresh_callback=None):
+    def do_delete_items(self, items, refresh_callback=None, permanent=False):
         if not items:
             return
-        if len(items) == 1:
-            prompt = f"{_('Удалить')} {self.item_name(items[0])}?"
+        if permanent:
+            if len(items) == 1:
+                prompt = f"{_('Удалить НАВСЕГДА (мимо корзины)')} {self.item_name(items[0])}?\n\n{_('Восстановить объект будет невозможно.')}"
+            else:
+                prompt = f"{_('Удалить НАВСЕГДА (мимо корзины) выбранные объекты')} ({len(items)})?\n\n{_('Восстановить объекты будет невозможно.')}"
+            title = _("Безвозвратное удаление")
         else:
-            prompt = f"{_('Удалить выбранные объекты')} ({len(items)})?"
+            if len(items) == 1:
+                prompt = f"{_('Удалить')} {self.item_name(items[0])}?"
+            else:
+                prompt = f"{_('Удалить выбранные объекты')} ({len(items)})?"
+            title = _("Удаление")
 
-        if wx.MessageBox(prompt, _("Удаление"), wx.YES_NO | wx.ICON_QUESTION, parent=self) != wx.YES:
+        if wx.MessageBox(prompt, title, wx.YES_NO | wx.ICON_WARNING if permanent else wx.ICON_QUESTION, parent=self) != wx.YES:
             return
 
         self.SetStatusText(_("Удаление..."))
@@ -1668,7 +2015,18 @@ class MainApp(wx.Frame):
                 for item in items:
                     op = "purge" if self.item_is_dir(item) else "deletefile"
                     target_path = self.item_remote_path(item)
-                    _, stderr, code = run_rclone_full([op, target_path], timeout=180)
+                    rem = self.item_remote(item)
+                    rtype = get_remote_type(rem)
+                    cmd = [op, *self._drive_scope_flags(rem)]
+                    if permanent:
+                        if rtype == "yandex":
+                            cmd.append("--yandex-hard-delete")
+                        elif rtype == "drive":
+                            cmd.append("--drive-use-trash=false")
+                        elif rtype == "mega":
+                            cmd.append("--mega-hard-delete")
+                    cmd.append(target_path)
+                    out_unused, stderr, code = run_rclone_full(cmd, timeout=180)
                     if code != 0:
                         errors.append(f"{self.item_name(item)}: {stderr or 'rclone error'}")
                     else:
@@ -1739,7 +2097,7 @@ class MainApp(wx.Frame):
 
                 def worker():
                     try:
-                        _, stderr, code = run_rclone_full(["moveto", old_path, new_path], timeout=120)
+                        out_unused, stderr, code = run_rclone_full(["moveto", old_path, new_path], timeout=120)
                     except Exception as ex:
                         stderr, code = str(ex), -1
 
@@ -1787,10 +2145,11 @@ class MainApp(wx.Frame):
                     src_path = self.item_remote_path(item)
                     if src_path == dst_target:
                         continue
-                    dst_rem, _, dst_rel = dst.partition(":")
+                    dst_rem, sep_unused, dst_rel = dst.partition(":")
                     src_rem = self.item_remote(item)
                     src_dir = "/".join(self.item_rel_path(item).split("/")[:-1]).strip("/")
-                    args = [RCLONE_EXE, "--config", CONF_PATH, op, src_path, dst_target]
+                    args = [RCLONE_EXE, "--config", CONF_PATH, op, *self._drive_scope_flags(src_rem), src_path, dst_target]
+                    args = self._append_transfer_flags(args, [src_rem, dst_rem])
 
                     def after(d_rem=dst_rem, d_dir=dst_rel.strip("/"), s_rem=src_rem, s_dir=src_dir, is_move=(mode == "move")):
                         self.mount_manager.invalidate_cache_async(d_rem, d_dir)
@@ -1824,12 +2183,17 @@ class MainApp(wx.Frame):
                 (_("Вырезать") + "\tCtrl+X", "cut"),
                 (_("Переименовать") + "\tF2", "rename"),
                 (_("Копировать публичную ссылку") + "\tCtrl+L", "link"),
+                (_("Публичная ссылка со сроком..."), "link_expire"),
+                (_("Удалить публичную ссылку"), "unlink"),
                 (_("Свойства") + "\tAlt+Enter", "props"),
                 (_("Копировать в..."), "copy"),
                 (_("Переместить в..."), "move"),
                 (_("Скачать") + "\tCtrl+D", "dl"),
                 (_("Удалить") + "\tDelete", "del"),
+                (_("Удалить навсегда") + "\tShift+Delete", "del_perm"),
             ]
+            if self.cur_rem and get_remote_type(self.cur_rem) == "drive" and self.drive_view_mode == "trashed_only":
+                menu_items.append((_("Восстановить из корзины"), "untrash"))
 
             for txt, cmd in menu_items:
                 it = m.Append(wx.ID_ANY, txt)
@@ -1837,7 +2201,12 @@ class MainApp(wx.Frame):
         else:
             it_ref = m.Append(wx.ID_ANY, _("Обновить") + "\tF5")
             self.Bind(wx.EVT_MENU, lambda evt: self.refresh_files(announce=True), it_ref)
-            if self.get_trash_remote_type():
+            if self.cur_rem:
+                it_sync = m.Append(wx.ID_ANY, _("Синхронизировать с папкой ПК..."))
+                self.Bind(wx.EVT_MENU, self.on_sync_folder, it_sync)
+                it_dedupe = m.Append(wx.ID_ANY, _("Поиск и удаление дубликатов..."))
+                self.Bind(wx.EVT_MENU, self.on_dedupe, it_dedupe)
+            if self.get_trash_remote_type() or (self.cur_rem and get_remote_type(self.cur_rem) == "drive"):
                 cleanup_item = m.Append(wx.ID_ANY, self.m_cleanup_trash.GetItemLabel())
                 self.Bind(wx.EVT_MENU, self.on_cleanup_trash, cleanup_item)
 
@@ -1948,11 +2317,12 @@ class MainApp(wx.Frame):
             else:
                 op = "copyto" if mode == "copy" else "moveto"
 
-            args = [RCLONE_EXE, "--config", CONF_PATH, op, src, dst]
             dst_rem = self.cur_rem
             dst_dir = self.cur_path
-            src_rem, _, src_rel = src.partition(":")
+            src_rem, sep_unused, src_rel = src.partition(":")
             src_dir = "/".join(src_rel.strip("/").split("/")[:-1]).strip("/")
+            args = [RCLONE_EXE, "--config", CONF_PATH, op, *self._drive_scope_flags(src_rem), src, dst]
+            args = self._append_transfer_flags(args, [src_rem, dst_rem])
 
             def after_paste(d_rem=dst_rem, d_dir=dst_dir, s_rem=src_rem, s_dir=src_dir, is_move=(mode == "move")):
                 self.mount_manager.invalidate_cache_async(d_rem, d_dir)
@@ -1993,6 +2363,7 @@ class MainApp(wx.Frame):
                     local_path,
                     self.build_remote_path(base_name)
                 ]
+                args = self._append_transfer_flags(args, [target_rem])
                 self.create_transfer_dialog(f"{_('Загрузка папки')}: {base_name}", args, on_finish_callback=after_upload)
             else:
                 args = [
@@ -2003,6 +2374,7 @@ class MainApp(wx.Frame):
                     local_path,
                     remote_dir
                 ]
+                args = self._append_transfer_flags(args, [target_rem])
                 self.create_transfer_dialog(f"{_('Загрузка')}: {base_name}", args, on_finish_callback=after_upload)
             started = True
 
@@ -2039,14 +2411,19 @@ class MainApp(wx.Frame):
 
     def on_cleanup_trash(self, e):
         rtype = self.get_trash_remote_type()
+        if not rtype and self.cur_rem and get_remote_type(self.cur_rem) == "drive":
+            rtype = "drive"
         if not rtype:
-            self.SetStatusText(_("Очистка корзины поддерживается здесь только для Яндекс.Диска и Mail.ru"))
-            accessible_helper.speak(_("Очистка корзины поддерживается здесь только для Яндекс.Диска и Mail.ru"))
+            self.SetStatusText(_("Очистка корзины поддерживается здесь для Яндекс.Диска, Mail.ru и Google Диска"))
+            accessible_helper.speak(_("Очистка корзины поддерживается здесь для Яндекс.Диска, Mail.ru и Google Диска"))
             return
 
         if rtype == "yandex":
             confirm_text = _("Очистить корзину Яндекс.Диска?")
             done_text = _("Корзина Яндекс.Диска очищена")
+        elif rtype == "drive":
+            confirm_text = _("Очистить корзину Google Диска?")
+            done_text = _("Корзина Google Диска очищена")
         else:
             confirm_text = _("Очистить корзину Mail.ru?")
             done_text = _("Корзина Mail.ru очищена")
@@ -2059,7 +2436,7 @@ class MainApp(wx.Frame):
         accessible_helper.speak(_("Очистка корзины..."))
 
         def worker():
-            _, stderr, code = run_rclone_full(["cleanup", f"{rem}:"], timeout=120)
+            out_unused, stderr, code = run_rclone_full(["cleanup", f"{rem}:"], timeout=120)
 
             def done():
                 if self.IsBeingDeleted():
@@ -2068,6 +2445,8 @@ class MainApp(wx.Frame):
                     self.SetStatusText(done_text)
                     accessible_helper.speak(done_text)
                     self.mount_manager.invalidate_cache_async(rem, "")
+                    if self.drive_view_mode == "trashed_only":
+                        self.refresh_files()
                 else:
                     detail = stderr or "rclone error"
                     msg = f"{_('Не удалось очистить корзину')}: {detail}"
@@ -2078,6 +2457,167 @@ class MainApp(wx.Frame):
             wx.CallAfter(done)
 
         threading.Thread(target=worker, daemon=True).start()
+
+    def on_untrash_selected(self, e):
+        if not self.cur_rem or get_remote_type(self.cur_rem) != "drive" or self.drive_view_mode != "trashed_only":
+            return
+        items = self.get_selected_items_data()
+        if not items:
+            wx.MessageBox(_("Выберите файлы или папки в корзине для восстановления."), _("Восстановление"), wx.OK | wx.ICON_INFORMATION, parent=self)
+            return
+
+        self.SetStatusText(_("Восстановление из корзины..."))
+        accessible_helper.speak(_("Восстановление из корзины..."))
+
+        def worker():
+            errors = []
+            restored = 0
+            for it in items:
+                path = self.item_remote_path(it)
+                out_unused, stderr, code = run_rclone_full(["backend", "untrash", path], timeout=90)
+                if code != 0:
+                    errors.append(f"{self.item_name(it)}: {stderr or 'rclone error'}")
+                else:
+                    restored += 1
+
+            def done():
+                if self.IsBeingDeleted():
+                    return
+                if errors:
+                    msg = "\n".join(errors[:5])
+                    self.SetStatusText(_("Ошибка восстановления"))
+                    accessible_helper.speak(_("Ошибка восстановления"))
+                    wx.MessageBox(msg, _("Ошибка"), wx.OK | wx.ICON_ERROR, parent=self)
+                else:
+                    msg = f"{_('Восстановлено из корзины')}: {restored}"
+                    self.SetStatusText(msg)
+                    accessible_helper.speak(msg)
+                self.mount_manager.invalidate_cache_async(self.cur_rem, "")
+                self.refresh_files()
+
+            wx.CallAfter(done)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def on_list_shared_drives(self, e):
+        if not self.cur_rem or get_remote_type(self.cur_rem) != "drive":
+            return
+        rem = self.cur_rem
+        self.SetStatusText(_("Загрузка общих дисков..."))
+
+        def worker():
+            stdout, stderr, code = run_rclone_full(["backend", "drives", f"{rem}:"], timeout=30)
+
+            def done():
+                if self.IsBeingDeleted():
+                    return
+                if code != 0:
+                    self.SetStatusText(_("Ошибка"))
+                    wx.MessageBox(stderr or _("Не удалось получить список общих дисков."), _("Ошибка"), wx.OK | wx.ICON_ERROR, parent=self)
+                    return
+                text = (stdout or "").strip()
+                if not text or text in ("[]", "null"):
+                    text = _("Общие диски Google Workspace (Shared Drives) не найдены для этого аккаунта.")
+                else:
+                    try:
+                        parsed = json.loads(text)
+                        if isinstance(parsed, list):
+                            if not parsed:
+                                text = _("Общие диски Google Workspace (Shared Drives) не найдены для этого аккаунта.")
+                            else:
+                                lines = [f"{d.get('name', '')} (ID: {d.get('id', '')})" for d in parsed if isinstance(d, dict)]
+                                text = "\n".join(lines) if lines else text
+                    except Exception:
+                        pass
+                self.SetStatusText(_("Готово"))
+                dlg = PropertiesDlg(self, text)
+                dlg.SetTitle(_("Общие диски Google Workspace"))
+                dlg.ShowModal()
+                dlg.Destroy()
+
+            wx.CallAfter(done)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def on_dedupe(self, e):
+        if not self.cur_rem:
+            return
+        d = DedupeDlg(self, self.cur_rem, self.cur_path)
+        if d.ShowModal() != wx.ID_OK:
+            d.Destroy()
+            return
+        full_disk, by_hash, mode = d.get_options()
+        d.Destroy()
+
+        target = f"{self.cur_rem}:" if full_disk else self.get_current_remote_dir()
+        if mode != "list":
+            confirm = _("Выбранный режим может удалить или переименовать дубликаты в {target}.\n\nПродолжить?").format(target=target)
+            if wx.MessageBox(confirm, _("Дубликаты"), wx.YES_NO | wx.ICON_WARNING, parent=self) != wx.YES:
+                return
+
+        cmd = ["dedupe", *self._drive_scope_flags(self.cur_rem), "--dedupe-mode", mode]
+        if by_hash:
+            cmd.append("--by-hash")
+        cmd.append(target)
+
+        rem = self.cur_rem
+        rel = self.cur_path
+        self.SetStatusText(_("Поиск дубликатов..."))
+        accessible_helper.speak(_("Поиск дубликатов..."))
+
+        def worker():
+            stdout, stderr, code = run_rclone_full(cmd, timeout=300)
+
+            def done():
+                if self.IsBeingDeleted():
+                    return
+                report = "\n".join(x for x in (stdout, stderr) if x).strip()
+                if not report:
+                    report = _("Дубликатов не найдено.") if code == 0 else _("Ошибка при проверке дубликатов.")
+                self.SetStatusText(_("Проверка дубликатов завершена"))
+                accessible_helper.speak(_("Проверка дубликатов завершена"))
+                if mode != "list":
+                    self.mount_manager.invalidate_cache_async(rem, "" if full_disk else rel)
+                    self.refresh_files()
+                dlg = PropertiesDlg(self, report)
+                dlg.SetTitle(_("Результат поиска дубликатов"))
+                dlg.ShowModal()
+                dlg.Destroy()
+
+            wx.CallAfter(done)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def on_sync_folder(self, e):
+        if not self.cur_rem:
+            return
+        remote_dir = self.get_current_remote_dir()
+        d = SyncDlg(self, remote_dir)
+        if d.ShowModal() != wx.ID_OK:
+            d.Destroy()
+            return
+        local_dir, local_to_cloud = d.get_values()
+        d.Destroy()
+
+        if not local_dir or not os.path.isdir(local_dir):
+            wx.MessageBox(_("Укажите существующую локальную папку на ПК."), _("Синхронизация"), wx.OK | wx.ICON_WARNING, parent=self)
+            return
+
+        src, dst = (local_dir, remote_dir) if local_to_cloud else (remote_dir, local_dir)
+        confirm = _("Синхронизировать:\n{src}\n→\n{dst}\n\nЛишние файлы в папке назначения будут удалены. Продолжить?").format(src=src, dst=dst)
+        if wx.MessageBox(confirm, _("Синхронизация"), wx.YES_NO | wx.ICON_WARNING, parent=self) != wx.YES:
+            return
+
+        rem = self.cur_rem
+        rel = self.cur_path
+        args = [RCLONE_EXE, "--config", CONF_PATH, "sync", *self._drive_scope_flags(rem), src, dst]
+        args = self._append_transfer_flags(args, [rem])
+        self.create_transfer_dialog(
+            f"{_('Синхронизация')}: {os.path.basename(local_dir.rstrip(os.sep)) or remote_dir}",
+            args,
+            on_finish_callback=lambda r=rem, p=rel: self.mount_manager.invalidate_cache_async(r, p),
+            refresh_after=True,
+        )
 
     def restore_saved_mounts(self):
         saved = get_saved_mounts()
@@ -2275,11 +2815,20 @@ class MainApp(wx.Frame):
                 wx.MessageBox(msg, _("Обновление rclone"), wx.OK | wx.ICON_INFORMATION)
             return
 
-        prompt = (
-            f"{_('Доступна новая версия rclone')}: {res.get('latest')}\n"
-            f"{_('Текущая версия')}: {res.get('current')}\n\n"
-            f"{_('Обновить rclone.exe сейчас?')}"
-        )
+        branch_label = _("Бета (тестовая)") if res.get("channel") == "beta" else _("Релизная (стабильная)")
+        if res.get("is_switch"):
+            prompt = (
+                f"{_('Выбрана ветка rclone')}: {branch_label}\n"
+                f"{_('Версия для установки')}: {res.get('latest')}\n"
+                f"{_('Текущая версия')}: {res.get('current')}\n\n"
+                f"{_('Установить эту версию rclone.exe сейчас?')}"
+            )
+        else:
+            prompt = (
+                f"{_('Доступна новая версия rclone')}: {res.get('latest')} ({branch_label})\n"
+                f"{_('Текущая версия')}: {res.get('current')}\n\n"
+                f"{_('Обновить rclone.exe сейчас?')}"
+            )
         if wx.MessageBox(prompt, _("Обновление rclone"), wx.YES_NO | wx.ICON_QUESTION) != wx.YES:
             return
 
@@ -2366,14 +2915,18 @@ class MainApp(wx.Frame):
         d = LanguageSettingsDlg(self, winfsp_callback=lambda: self.on_winfsp_dialog(None))
         old_lang = get_language_setting()
         old_theme = get_theme_setting()
+        old_rclone_channel = get_rclone_channel()
 
         if d.ShowModal() == wx.ID_OK:
             new_lang = d.get_selected_value()
             new_theme = d.get_selected_theme()
+            new_rclone_channel = d.get_rclone_channel()
             set_autostart_enabled(d.get_autostart())
             save_minimize_to_tray(d.get_minimize_to_tray())
             save_auto_update_enabled(d.get_auto_update())
             save_logging_enabled(d.get_logging_enabled())
+            save_rclone_channel(new_rclone_channel)
+            save_transfer_settings(d.get_transfer_settings_values())
             save_hotkeys(d.get_hotkeys_map())
             self.apply_hotkeys()
 
@@ -2412,6 +2965,11 @@ class MainApp(wx.Frame):
                 self.refresh_ui_texts()
                 self.refresh_remotes()
 
+            if new_rclone_channel != old_rclone_channel and (
+                new_lang == old_lang or locals().get("res") != wx.YES
+            ):
+                wx.CallAfter(lambda: self.check_rclone_updates(silent_if_latest=False))
+
         d.Destroy()
 
     def handle_action(self, cmd, n):
@@ -2426,6 +2984,10 @@ class MainApp(wx.Frame):
             self.do_rename(n)
         elif cmd == "link":
             self.do_public_link(n)
+        elif cmd == "link_expire":
+            self.do_public_link_expire(self.selected_item())
+        elif cmd == "unlink":
+            self.do_public_link_item(self.selected_item(), unlink=True)
         elif cmd == "props":
             self.show_properties(n)
         elif cmd in ["copy", "move"]:
@@ -2434,6 +2996,10 @@ class MainApp(wx.Frame):
             self.do_download(n)
         elif cmd == "del":
             self.do_delete(n)
+        elif cmd == "del_perm":
+            self.do_delete_items(items, permanent=True)
+        elif cmd == "untrash":
+            self.on_untrash_selected(None)
 
     def on_enter(self, e):
         name = self.get_selected_name()
@@ -2459,6 +3025,11 @@ class MainApp(wx.Frame):
         items = self.get_selected_items_data()
         if items:
             self.do_delete_items(items)
+
+    def on_delete_permanent_hotkey(self, e):
+        items = self.get_selected_items_data()
+        if items:
+            self.do_delete_items(items, permanent=True)
 
     def on_copy_hotkey(self, e):
         items = self.get_selected_items_data()
@@ -2500,6 +3071,7 @@ class MainApp(wx.Frame):
                 "cut": lambda: self.on_cut_hotkey(None),
                 "paste": lambda: self.on_paste_hotkey(None),
                 "delete": lambda: self.on_delete_hotkey(None),
+                "delete_permanent": lambda: self.on_delete_permanent_hotkey(None),
                 "mkdir": lambda: self.on_mkdir(None),
                 "search": lambda: self.on_search(None),
                 "help": lambda: self.on_help(None),
@@ -2643,7 +3215,7 @@ class MainApp(wx.Frame):
 
                 def worker():
                     try:
-                        _, stderr, code = run_rclone_full(["mkdir", target], timeout=120)
+                        out_unused, stderr, code = run_rclone_full(["mkdir", target], timeout=120)
                     except Exception as ex:
                         stderr, code = str(ex), -1
 

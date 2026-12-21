@@ -1129,4 +1129,368 @@ msgstr "Günlük klasörünü aç"
 msgid "Диск не появился в системе (истекло время ожидания). Проверьте драйвер WinFsp и подключение."
 msgstr "Sürücü sistemde görünmedi (zaman aşımı). WinFsp sürücüsünü ve bağlantıyı kontrol edin."
 
+msgid "Релизная (стабильная)"
+msgstr "Kararlı (sürüm)"
 
+msgid "Бета (тестовая)"
+msgstr "Beta (test)"
+
+msgid "Ветка обновлений rclone:"
+msgstr "rclone güncelleme kanalı:"
+
+msgid "Выбрана ветка rclone"
+msgstr "Seçilen rclone kanalı"
+
+msgid "Версия для установки"
+msgstr "Yüklenecek sürüm"
+
+msgid "Установить эту версию rclone.exe сейчас?"
+msgstr "rclone.exe dosyasının bu sürümü şimdi yüklensin mi?"
+
+
+
+
+msgid "Только показать список (безопасно, без удаления)"
+msgstr "Yalnızca listele (güvenli, silme yok)"
+
+msgid "Переименовать дубликаты (добавить суффикс)"
+msgstr "Yinelenenleri yeniden adlandır (sonek ekle)"
+
+msgid "Оставить самый новый, остальные удалить"
+msgstr "En yeniyi tut, diğerlerini sil"
+
+msgid "Оставить самый старый, остальные удалить"
+msgstr "En eskiyi tut, diğerlerini sil"
+
+msgid "Оставить самый большой, остальные удалить"
+msgstr "En büyüğü tut, diğerlerini sil"
+
+msgid "Оставить самый маленький, остальные удалить"
+msgstr "En küçüğü tut, diğerlerini sil"
+
+msgid "Удалить только полностью одинаковые (skip)"
+msgstr "Yalnızca birebir aynı olanları sil (skip)"
+
+msgid "Выберите локальную папку"
+msgstr "Yerel bir klasör seçin"
+
+msgid "Синхронизировать с папкой ПК..."
+msgstr "Bilgisayar klasörüyle eşitle..."
+
+msgid "Поиск и удаление дубликатов..."
+msgstr "Yinelenenleri bul ve temizle..."
+
+msgid "Мой диск"
+msgstr "Drive'ım"
+
+msgid "Доступные мне"
+msgstr "Benimle paylaşılanlar"
+
+msgid "Избранные"
+msgstr "Yıldızlı"
+
+msgid "Корзина Google Диска"
+msgstr "Google Drive Çöp Kutusu"
+
+msgid "Восстановить из корзины"
+msgstr "Çöp kutusundan geri yükle"
+
+msgid "Общие диски Google Workspace..."
+msgstr "Google Workspace Ortak Drive'lar..."
+
+msgid "Google Диск"
+msgstr "Google Drive"
+
+msgid "Безвозвратное удаление"
+msgstr "Kalıcı silme"
+
+msgid "Восстановление из корзины..."
+msgstr "Çöp kutusundan geri yükleniyor..."
+
+msgid "Загрузка общих дисков..."
+msgstr "Ortak Drive'lar yükleniyor..."
+
+msgid "Поиск дубликатов..."
+msgstr "Yinelenenler aranıyor..."
+
+msgid "Публичная ссылка со сроком"
+msgstr "Süreli genel bağlantı"
+
+msgid "Поиск и удаление дубликатов"
+msgstr "Yinelenenleri bul ve kaldır"
+
+msgid "Выполнить"
+msgstr "Çalıştır"
+
+msgid "Синхронизация с папкой ПК"
+msgstr "Bilgisayar klasörüyle eşitle"
+
+msgid "Обзор..."
+msgstr "Gözat..."
+
+msgid "Внимание: лишние файлы в папке-получателе, которых нет в источнике, будут удалены!"
+msgstr "Uyarı: Hedefte olup kaynakta bulunmayan fazla dosyalar silinecektir!"
+
+msgid "Синхронизировать"
+msgstr "Eşitle"
+
+msgid "Публичная ссылка удалена"
+msgstr "Genel bağlantı kaldırıldı"
+
+msgid "Очистка корзины поддерживается здесь для Яндекс.Диска, Mail.ru и Google Диска"
+msgstr "Çöp kutusunu boşaltma burada Yandex Disk, Mail.ru ve Google Drive için desteklenir"
+
+msgid "Очистить корзину Google Диска?"
+msgstr "Google Drive çöp kutusu boşaltılsın mı?"
+
+msgid "Корзина Google Диска очищена"
+msgstr "Google Drive çöp kutusu boşaltıldı"
+
+msgid "Выберите файлы или папки в корзине для восстановления."
+msgstr "Geri yüklemek için çöp kutusundan dosya veya klasör seçin."
+
+msgid "Восстановление"
+msgstr "Geri yükleme"
+
+msgid "Укажите существующую локальную папку на ПК."
+msgstr "Bilgisayarınızda var olan bir yerel klasör belirtin."
+
+msgid "Синхронизация"
+msgstr "Eşitleme"
+
+msgid "Синхронизировать:\n{src}\n→\n{dst}\n\nЛишние файлы в папке назначения будут удалены. Продолжить?"
+msgstr "Eşitle:\n{src}\n→\n{dst}\n\nHedef klasördeki fazla dosyalar silinecektir. Devam edilsin mi?"
+
+msgid "Контрольные суммы"
+msgstr "Sağlama toplamları"
+
+msgid "вычисление..."
+msgstr "hesaplanıyor..."
+
+msgid "не поддерживаются или недоступны"
+msgstr "desteklenmiyor veya kullanılamıyor"
+
+msgid "Срок действия ссылки (например 1h, 1d, 7d, 30d):"
+msgstr "Bağlantı süresi (ör. 1h, 1d, 7d, 30d):"
+
+msgid "1 час"
+msgstr "1 saat"
+
+msgid "1 день"
+msgstr "1 gün"
+
+msgid "7 дней"
+msgstr "7 gün"
+
+msgid "30 дней"
+msgstr "30 gün"
+
+msgid "Область проверки:"
+msgstr "Kapsam:"
+
+msgid "Как искать дубликаты:"
+msgstr "Yinelenen eşleştirme yöntemi:"
+
+msgid "По имени файла (актуально для Google Диска)"
+msgstr "Dosya adına göre (Google Drive için önerilir)"
+
+msgid "По содержимому / хешу (--by-hash)"
+msgstr "İçeriğe / karma değerine göre (--by-hash)"
+
+msgid "Действие с дубликатами:"
+msgstr "Yinelenenler için işlem:"
+
+msgid "Локальная папка на ПК:"
+msgstr "Bilgisayardaki yerel klasör:"
+
+msgid "Направление синхронизации:"
+msgstr "Eşitleme yönü:"
+
+msgid "ПК → Облако (облачная папка станет точной копией ПК)"
+msgstr "PC → Bulut (bulut klasörü PC'nin birebir kopyası olur)"
+
+msgid "Облако → ПК (папка на ПК станет точной копией облака)"
+msgstr "Bulut → PC (PC klasörü bulutun birebir kopyası olur)"
+
+msgid "Не удалось удалить публичную ссылку"
+msgstr "Genel bağlantı kaldırılamadı"
+
+msgid "Публичная ссылка со сроком..."
+msgstr "Süreli genel bağlantı..."
+
+msgid "Удалить публичную ссылку"
+msgstr "Genel bağlantıyı kaldır"
+
+msgid "Общие диски Google Workspace (Shared Drives) не найдены для этого аккаунта."
+msgstr "Bu hesap için Google Workspace Ortak Drive bulunamadı."
+
+msgid "Общие диски Google Workspace"
+msgstr "Google Workspace Ortak Drive'lar"
+
+msgid "Выбранный режим может удалить или переименовать дубликаты в {target}.\n\nПродолжить?"
+msgstr "Seçilen mod {target} içindeki yinelenenleri silebilir veya yeniden adlandırabilir.\n\nDevam edilsin mi?"
+
+msgid "Дубликаты"
+msgstr "Yinelenenler"
+
+msgid "Проверка дубликатов завершена"
+msgstr "Yinelenen denetimi tamamlandı"
+
+msgid "Результат поиска дубликатов"
+msgstr "Yinelenen denetimi sonucu"
+
+msgid "Очистить корзину Google Диска"
+msgstr "Google Drive çöp kutusunu boşalt"
+
+msgid "Удалить НАВСЕГДА (мимо корзины)"
+msgstr "KALICI olarak sil (çöp kutusunu atla)"
+
+msgid "Восстановить объект будет невозможно."
+msgstr "Bu öğe geri yüklenemeyecek."
+
+msgid "Удалить НАВСЕГДА (мимо корзины) выбранные объекты"
+msgstr "Seçili öğeleri KALICI olarak sil (çöp kutusunu atla)"
+
+msgid "Восстановить объекты будет невозможно."
+msgstr "Bu öğeler geri yüklenemeyecek."
+
+msgid "Удалить навсегда"
+msgstr "Kalıcı olarak sil"
+
+msgid "Ошибка восстановления"
+msgstr "Geri yükleme hatası"
+
+msgid "Дубликатов не найдено."
+msgstr "Yinelenen dosya bulunamadı."
+
+msgid "Ошибка при проверке дубликатов."
+msgstr "Yinelenenler denetlenirken hata oluştu."
+
+msgid "Текущая папка"
+msgstr "Geçerli klasör"
+
+msgid "Весь диск"
+msgstr "Tüm sürücü"
+
+msgid "Папка в облаке"
+msgstr "Bulut klasörü"
+
+msgid "Восстановлено из корзины"
+msgstr "Çöp kutusundan geri yüklendi"
+
+msgid "Не удалось получить список общих дисков."
+msgstr "Ortak Drive listesi alınamadı."
+
+msgid "Шифрование (crypt)"
+msgstr "Şifreleme (crypt)"
+
+msgid "Создать зашифрованный диск (crypt)"
+msgstr "Şifreli disk oluştur (crypt)"
+
+msgid "Файлы шифруются локально перед отправкой в облако. Если забыть пароль или соль, расшифровать данные невозможно."
+msgstr "Dosyalar buluta gönderilmeden önce yerel olarak şifrelenir. Parola veya tuz unutulursa veriler çözülemez."
+
+msgid "Создать"
+msgstr "Oluştur"
+
+msgid "Зашифрованный диск (crypt)..."
+msgstr "Şifreli disk (crypt)..."
+
+msgid "Сначала добавьте хотя бы одно обычное облако (например Яндекс.Диск или Google Drive)."
+msgstr "Önce en az bir normal bulut hesabı ekleyin (ör. Yandex Disk veya Google Drive)."
+
+msgid "Базовое облако:"
+msgstr "Temel bulut:"
+
+msgid "Папка в базовом облаке:"
+msgstr "Temel buluttaki klasör:"
+
+msgid "Имя зашифрованного диска:"
+msgstr "Şifreli disk adı:"
+
+msgid "Пароль шифрования:"
+msgstr "Şifreleme parolası:"
+
+msgid "Повторите пароль:"
+msgstr "Parolayı onayla:"
+
+msgid "Соль (второй пароль, необязательно):"
+msgstr "Tuz (ikinci parola, isteğe bağlı):"
+
+msgid "Шифрование имён файлов и папок:"
+msgstr "Dosya ve klasör adı şifrelemesi:"
+
+msgid "Полное (standard, рекомендуется)"
+msgstr "Tam (standard, önerilen)"
+
+msgid "Обфускация (obfuscate)"
+msgstr "Gizleme (obfuscate)"
+
+msgid "Не шифровать имена (off)"
+msgstr "Adları şifreleme (off)"
+
+msgid "Диск с таким именем уже существует."
+msgstr "Bu adda bir disk zaten var."
+
+msgid "Введите пароль шифрования."
+msgstr "Bir şifreleme parolası girin."
+
+msgid "Пароли не совпадают."
+msgstr "Parolalar eşleşmiyor."
+
+msgid "Создан зашифрованный диск"
+msgstr "Şifreli disk oluşturuldu"
+
+msgid "Зашифрованный диск создан"
+msgstr "Şifreli disk oluşturuldu"
+
+msgid "Не удалось создать зашифрованный диск"
+msgstr "Şifreli disk oluşturulamadı"
+
+msgid "Неверный логин или пароль приложения Mail.ru (ошибка 401). Используйте пароль для внешнего приложения Mail.ru."
+msgstr "Geçersiz Mail.ru kullanıcı adı veya uygulama parolası (hata 401). Mail.ru harici uygulama parolasını kullanın."
+
+msgid "Удалить навсегда (мимо корзины)"
+msgstr "Kalıcı olarak sil (çöp kutusunu atla)"
+
+msgid "Без ограничений"
+msgstr "Sınırsız"
+
+msgid "Полный кэш (full, рекомендуется)"
+msgstr "Tam önbellek (full, önerilen)"
+
+msgid "Кэш записи (writes)"
+msgstr "Yazma önbelleği (writes)"
+
+msgid "Минимальный (minimal)"
+msgstr "En az (minimal)"
+
+msgid "Отключён (off)"
+msgstr "Devre dışı (off)"
+
+msgid "Передача и диски"
+msgstr "Aktarım ve Sürücüler"
+
+msgid "Ограничение скорости (например 5M или пусто — без ограничений):"
+msgstr "Hız sınırı (ör. 5M veya sınırsız için boş):"
+
+msgid "Одновременных потоков передачи (1–16):"
+msgstr "Eşzamanlı aktarım sayısı (1–16):"
+
+msgid "Режим кэша VFS при монтировании:"
+msgstr "Bağlama sırasında VFS önbellek modu:"
+
+msgid "Максимальный размер кэша VFS:"
+msgstr "En fazla VFS önbellek boyutu:"
+
+msgid "Пауза после загрузки на Яндекс.Диск (защита от 500):"
+msgstr "Yandex Disk yükleme sonrası bekleme (500 hatasını önler):"
+
+msgid "Рекомендуется"
+msgstr "Önerilen"
+
+msgid "Отключена"
+msgstr "Devre dışı"
+
+msgid "Формат экспорта Google Документов:"
+msgstr "Google Dokümanlar dışa aktarma biçimi:"

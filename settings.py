@@ -17,7 +17,7 @@ import zipfile
 import wx
 from cryptography.fernet import Fernet
 
-APP_VERSION = "1.1.3"
+APP_VERSION = "1.1.4"
 GITHUB_REPO = "neyman1993/cloud_explorer"
 
 
@@ -56,6 +56,13 @@ SORT_REV_KEY = "sort_reverse"
 GOOGLE_CLIENT_ID_KEY = "google_client_id"
 GOOGLE_CLIENT_SECRET_KEY = "google_client_secret"
 LOGGING_KEY = "enable_logging"
+RCLONE_CHANNEL_KEY = "rclone_channel"
+BWLIMIT_KEY = "bwlimit"
+TRANSFERS_KEY = "transfers"
+VFS_CACHE_MODE_KEY = "vfs_cache_mode"
+VFS_CACHE_MAX_SIZE_KEY = "vfs_cache_max_size"
+YANDEX_UPLOAD_WAIT_KEY = "yandex_upload_wait"
+DRIVE_EXPORT_FORMATS_KEY = "drive_export_formats"
 DOMAIN = "cloud_explorer"
 
 
@@ -259,23 +266,40 @@ def _parse_version_tuple(ver_str):
     return tuple(nums)
 
 
-def check_rclone_update():
+def _get_rclone_channel_raw():
+    cfg = _load_cfg()
+    if not cfg.has_section(APP_SECTION):
+        return "stable"
+    val = cfg.get(APP_SECTION, RCLONE_CHANNEL_KEY, fallback="stable").strip().lower()
+    return val if val in ("stable", "beta") else "stable"
+
+
+def check_rclone_update(channel=None):
     """
-    Проверяет наличие новой версии rclone через `rclone selfupdate --check`.
-    Возвращает dict: {has_update, current, latest, error}.
+    Проверяет наличие новой версии (или переключения ветки) rclone
+    через `rclone selfupdate --check --stable/--beta`.
+    Возвращает dict: {has_update, current, latest, channel, is_switch, error}.
     """
-    stdout, stderr, code = run_rclone_full(["selfupdate", "--check"], timeout=20)
-    if code != 0 and not stdout:
+    channel = (channel or _get_rclone_channel_raw()).strip().lower()
+    if channel not in ("stable", "beta"):
+        channel = "stable"
+    branch_flag = "--beta" if channel == "beta" else "--stable"
+
+    stdout, stderr, code = run_rclone_full(["selfupdate", "--check", branch_flag], timeout=25)
+    combined = "\n".join(x for x in (stdout, stderr) if x)
+    if code != 0 and not combined.strip():
         return {
             "has_update": False,
             "current": "",
             "latest": "",
+            "channel": channel,
+            "is_switch": False,
             "error": stderr or _("Не удалось проверить обновление rclone."),
         }
 
     current = ""
     latest = ""
-    for line in stdout.splitlines():
+    for line in combined.splitlines():
         low = line.strip().lower()
         if low.startswith("yours:"):
             parts = line.split(":", 1)[1].strip().split()
@@ -286,19 +310,49 @@ def check_rclone_update():
             if parts:
                 latest = parts[0].lstrip("v")
 
+    if not current:
+        ver_str = get_rclone_version()
+        m_cur = re.search(r"rclone\s+v?([^\s]+)", ver_str or "", re.IGNORECASE)
+        if m_cur:
+            current = m_cur.group(1).lstrip("v")
+
+    m_would = re.search(r"would install rclone version\s+v?([^\s]+)", combined, re.IGNORECASE)
+    if not latest and m_would:
+        latest = m_would.group(1).lstrip("v")
+
+    up_to_date = "is up to date" in combined.lower()
+    if up_to_date and current and not latest:
+        latest = current
+
     if not current or not latest:
         return {
             "has_update": False,
             "current": current,
             "latest": latest,
+            "channel": channel,
+            "is_switch": False,
             "error": stderr or _("Не удалось определить версию rclone."),
         }
 
-    has_update = _parse_version_tuple(latest) > _parse_version_tuple(current)
+    cur_is_beta = "beta" in current.lower()
+    want_beta = (channel == "beta")
+    is_switch = (cur_is_beta != want_beta) and (latest != current)
+
+    if up_to_date and not is_switch:
+        has_update = False
+    elif m_would and latest != current:
+        has_update = True
+    elif is_switch:
+        has_update = True
+    else:
+        has_update = _parse_version_tuple(latest) > _parse_version_tuple(current)
+
     return {
         "has_update": has_update,
         "current": current,
         "latest": latest,
+        "channel": channel,
+        "is_switch": is_switch,
         "error": "",
     }
 
@@ -370,11 +424,14 @@ def _run_elevated_shell(exe_path, params, timeout_ms=180000):
         ctypes.windll.kernel32.CloseHandle(hproc)
 
 
-def run_rclone_selfupdate():
-    """Запускает `rclone selfupdate` (при необходимости с UAC) и удаляет rclone.old.exe."""
+def run_rclone_selfupdate(channel=None):
+    """Запускает `rclone selfupdate --stable/--beta` (при необходимости с UAC) и удаляет rclone.old.exe."""
+    channel = (channel or _get_rclone_channel_raw()).strip().lower()
+    branch_flag = "--beta" if channel == "beta" else "--stable"
+
     rclone_dir = os.path.dirname(RCLONE_EXE)
     if _is_dir_writable(rclone_dir):
-        stdout, stderr, code = run_rclone_full(["selfupdate"], timeout=180)
+        stdout, stderr, code = run_rclone_full(["selfupdate", branch_flag], timeout=180)
         cleanup_rclone_old()
         return code == 0, stdout, stderr
 
@@ -386,7 +443,7 @@ def run_rclone_selfupdate():
     except Exception:
         pass
 
-    cmd_str = f'/c ""{RCLONE_EXE}" selfupdate --log-file "{log_path}" --log-level NOTICE && del /f /q "{old_exe}" 2>nul"'
+    cmd_str = f'/c ""{RCLONE_EXE}" selfupdate {branch_flag} --log-file "{log_path}" --log-level NOTICE && del /f /q "{old_exe}" 2>nul"'
     try:
         code = _run_elevated_shell("cmd.exe", cmd_str)
         log_txt = ""
@@ -966,6 +1023,124 @@ def save_logging_enabled(enabled):
         pass
 
 
+def get_rclone_channel():
+    return _get_rclone_channel_raw()
+
+
+def save_rclone_channel(channel):
+    value = (channel or "stable").strip().lower()
+    if value not in ("stable", "beta"):
+        value = "stable"
+    cfg = _load_cfg()
+    if not cfg.has_section(APP_SECTION):
+        cfg.add_section(APP_SECTION)
+    cfg.set(APP_SECTION, RCLONE_CHANNEL_KEY, value)
+    _save_cfg(cfg)
+
+
+def get_rclone_channel_display_items():
+    return [_("Релизная (стабильная)"), _("Бета (тестовая)")]
+
+
+def get_transfer_settings():
+    """Возвращает настройки передачи файлов, VFS-кэша и специфических параметров облаков."""
+    cfg = _load_cfg()
+    defaults = {
+        "bwlimit": "",
+        "transfers": 4,
+        "vfs_cache_mode": "full",
+        "vfs_cache_max_size": "off",
+        "yandex_upload_wait": "5s",
+        "drive_export_formats": "docx,xlsx,pptx,svg",
+    }
+    if not cfg.has_section(APP_SECTION):
+        return defaults
+    bw = cfg.get(APP_SECTION, BWLIMIT_KEY, fallback="").strip()
+    if bw.lower() in ("off", "0", "none"):
+        bw = ""
+    try:
+        tr_cnt = int(cfg.get(APP_SECTION, TRANSFERS_KEY, fallback="4").strip())
+    except Exception:
+        tr_cnt = 4
+    tr_cnt = max(1, min(16, tr_cnt))
+    vfs_mode = cfg.get(APP_SECTION, VFS_CACHE_MODE_KEY, fallback="full").strip().lower()
+    if vfs_mode not in ("off", "minimal", "writes", "full"):
+        vfs_mode = "full"
+    vfs_max = cfg.get(APP_SECTION, VFS_CACHE_MAX_SIZE_KEY, fallback="off").strip() or "off"
+    y_wait = cfg.get(APP_SECTION, YANDEX_UPLOAD_WAIT_KEY, fallback="5s").strip() or "5s"
+    exp_fmt = cfg.get(APP_SECTION, DRIVE_EXPORT_FORMATS_KEY, fallback="docx,xlsx,pptx,svg").strip() or "docx,xlsx,pptx,svg"
+    return {
+        "bwlimit": bw,
+        "transfers": tr_cnt,
+        "vfs_cache_mode": vfs_mode,
+        "vfs_cache_max_size": vfs_max,
+        "yandex_upload_wait": y_wait,
+        "drive_export_formats": exp_fmt,
+    }
+
+
+def save_transfer_settings(data):
+    """Сохраняет настройки передачи файлов, VFS-кэша и экспорта Google Документов."""
+    cfg = _load_cfg()
+    if not cfg.has_section(APP_SECTION):
+        cfg.add_section(APP_SECTION)
+    bw = (data.get("bwlimit") or "").strip()
+    if bw.lower() in ("off", "0", "none"):
+        bw = ""
+    try:
+        tr_cnt = max(1, min(16, int(data.get("transfers", 4))))
+    except Exception:
+        tr_cnt = 4
+    vfs_mode = (data.get("vfs_cache_mode") or "full").strip().lower()
+    if vfs_mode not in ("off", "minimal", "writes", "full"):
+        vfs_mode = "full"
+    vfs_max = (data.get("vfs_cache_max_size") or "off").strip() or "off"
+    y_wait = (data.get("yandex_upload_wait") or "5s").strip() or "5s"
+    exp_fmt = (data.get("drive_export_formats") or "docx,xlsx,pptx,svg").strip() or "docx,xlsx,pptx,svg"
+
+    cfg.set(APP_SECTION, BWLIMIT_KEY, bw)
+    cfg.set(APP_SECTION, TRANSFERS_KEY, str(tr_cnt))
+    cfg.set(APP_SECTION, VFS_CACHE_MODE_KEY, vfs_mode)
+    cfg.set(APP_SECTION, VFS_CACHE_MAX_SIZE_KEY, vfs_max)
+    cfg.set(APP_SECTION, YANDEX_UPLOAD_WAIT_KEY, y_wait)
+    cfg.set(APP_SECTION, DRIVE_EXPORT_FORMATS_KEY, exp_fmt)
+    _save_cfg(cfg)
+
+
+def get_global_transfer_flags(remote_types=None):
+    """Формирует общие флаги rclone для операций передачи (потоки, скорость, Яндекс/Google)."""
+    st = get_transfer_settings()
+    flags = ["--transfers", str(st["transfers"])]
+    if st["bwlimit"]:
+        flags.extend(["--bwlimit", st["bwlimit"]])
+    rtypes = {str(x).strip().lower() for x in (remote_types or []) if x}
+    if "yandex" in rtypes:
+        if st["yandex_upload_wait"] and st["yandex_upload_wait"] != "0s":
+            flags.extend(["--yandex-upload-wait", st["yandex_upload_wait"]])
+        flags.extend(["--timeout", "30m"])
+    if "drive" in rtypes and st["drive_export_formats"]:
+        flags.extend(["--drive-export-formats", st["drive_export_formats"]])
+    return flags
+
+
+def get_mount_rclone_flags(remote_type=None):
+    """Формирует флаги VFS-кэша, скорости и бэкенда для команды rclone mount."""
+    st = get_transfer_settings()
+    flags = ["--vfs-cache-mode", st["vfs_cache_mode"]]
+    if st["vfs_cache_mode"] != "off" and st["vfs_cache_max_size"] and st["vfs_cache_max_size"].lower() != "off":
+        flags.extend(["--vfs-cache-max-size", st["vfs_cache_max_size"]])
+    if st["bwlimit"]:
+        flags.extend(["--bwlimit", st["bwlimit"]])
+    rtype = (remote_type or "").strip().lower()
+    if rtype == "yandex":
+        if st["yandex_upload_wait"] and st["yandex_upload_wait"] != "0s":
+            flags.extend(["--yandex-upload-wait", st["yandex_upload_wait"]])
+        flags.extend(["--timeout", "30m"])
+    if rtype == "drive" and st["drive_export_formats"]:
+        flags.extend(["--drive-export-formats", st["drive_export_formats"]])
+    return flags
+
+
 DEFAULT_HOTKEYS = {
     "minimize_tray": "Ctrl+M",
     "refresh": "F5",
@@ -977,6 +1152,7 @@ DEFAULT_HOTKEYS = {
     "paste": "Ctrl+V",
     "rename": "F2",
     "delete": "Delete",
+    "delete_permanent": "Shift+Delete",
     "link": "Ctrl+L",
     "props": "Alt+Enter",
     "sort_name": "Ctrl+Shift+1",
@@ -1004,6 +1180,7 @@ def get_hotkey_actions_meta():
         ("paste", _("Вставить")),
         ("rename", _("Переименовать")),
         ("delete", _("Удалить")),
+        ("delete_permanent", _("Удалить навсегда (мимо корзины)")),
         ("link", _("Копировать публичную ссылку")),
         ("props", _("Свойства")),
         ("sort_name", _("Сортировка по имени")),
@@ -1539,10 +1716,11 @@ class HotkeyCaptureDlg(wx.Dialog):
 
 class LanguageSettingsDlg(wx.Dialog):
     def __init__(self, parent, winfsp_callback=None):
-        super().__init__(parent, title=_("Настройки"), size=(540, 495), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        super().__init__(parent, title=_("Настройки"), size=(540, 560), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
 
         self.values = ["system", "ru", "en", "tr"]
         self.theme_values = ["system", "light", "dark"]
+        self.rclone_channel_values = ["stable", "beta"]
         self.winfsp_callback = winfsp_callback
         self.hotkeys_map = get_hotkeys()
         self.hotkey_meta = get_hotkey_actions_meta()
@@ -1577,6 +1755,18 @@ class LanguageSettingsDlg(wx.Dialog):
             cur_theme = "system"
         self.theme_combo.SetSelection(self.theme_values.index(cur_theme))
         v.Add(self.theme_combo, 0, wx.EXPAND | wx.ALL, 8)
+
+        v.Add(wx.StaticText(p_gen, label=_("Ветка обновлений rclone:")), 0, wx.LEFT | wx.TOP, 6)
+        self.rclone_channel_combo = wx.ComboBox(
+            p_gen,
+            choices=get_rclone_channel_display_items(),
+            style=wx.CB_READONLY
+        )
+        cur_channel = get_rclone_channel()
+        if cur_channel not in self.rclone_channel_values:
+            cur_channel = "stable"
+        self.rclone_channel_combo.SetSelection(self.rclone_channel_values.index(cur_channel))
+        v.Add(self.rclone_channel_combo, 0, wx.EXPAND | wx.ALL, 8)
 
         self.chk_autostart = wx.CheckBox(p_gen, label=_("Запускать вместе с Windows"))
         self.chk_autostart.SetValue(get_autostart_enabled())
@@ -1630,6 +1820,76 @@ class LanguageSettingsDlg(wx.Dialog):
         self.hk_list.Bind(wx.EVT_LIST_ITEM_ACTIVATED, self.on_edit_hotkey)
         self.btn_hk_edit.Bind(wx.EVT_BUTTON, self.on_edit_hotkey)
         self.btn_hk_reset.Bind(wx.EVT_BUTTON, self.on_reset_hotkeys)
+
+        # --- Вкладка 3: Передача и диски ---
+        p_xfer = wx.Panel(self.notebook)
+        vx = wx.BoxSizer(wx.VERTICAL)
+        xfer = get_transfer_settings()
+
+        vx.Add(wx.StaticText(p_xfer, label=_("Ограничение скорости (например 5M или пусто — без ограничений):")), 0, wx.LEFT | wx.TOP, 10)
+        self.bw_choices_values = ["", "1M", "2M", "5M", "10M", "25M", "50M"]
+        bw_choices_labels = [_("Без ограничений"), "1M", "2M", "5M", "10M", "25M", "50M"]
+        self.bw_combo = wx.ComboBox(p_xfer, choices=bw_choices_labels, style=wx.CB_DROPDOWN)
+        if not xfer["bwlimit"]:
+            self.bw_combo.SetSelection(0)
+        elif xfer["bwlimit"] in self.bw_choices_values:
+            self.bw_combo.SetSelection(self.bw_choices_values.index(xfer["bwlimit"]))
+        else:
+            self.bw_combo.SetValue(xfer["bwlimit"])
+        vx.Add(self.bw_combo, 0, wx.EXPAND | wx.ALL, 8)
+
+        vx.Add(wx.StaticText(p_xfer, label=_("Одновременных потоков передачи (1–16):")), 0, wx.LEFT | wx.TOP, 6)
+        self.spin_transfers = wx.SpinCtrl(p_xfer, min=1, max=16, initial=xfer["transfers"])
+        vx.Add(self.spin_transfers, 0, wx.EXPAND | wx.ALL, 8)
+
+        vx.Add(wx.StaticText(p_xfer, label=_("Режим кэша VFS при монтировании:")), 0, wx.LEFT | wx.TOP, 6)
+        self.vfs_mode_values = ["full", "writes", "minimal", "off"]
+        vfs_mode_labels = [
+            _("Полный кэш (full, рекомендуется)"),
+            _("Кэш записи (writes)"),
+            _("Минимальный (minimal)"),
+            _("Отключён (off)"),
+        ]
+        self.vfs_mode_combo = wx.ComboBox(p_xfer, choices=vfs_mode_labels, style=wx.CB_READONLY)
+        cur_vfs = xfer["vfs_cache_mode"] if xfer["vfs_cache_mode"] in self.vfs_mode_values else "full"
+        self.vfs_mode_combo.SetSelection(self.vfs_mode_values.index(cur_vfs))
+        vx.Add(self.vfs_mode_combo, 0, wx.EXPAND | wx.ALL, 8)
+
+        vx.Add(wx.StaticText(p_xfer, label=_("Максимальный размер кэша VFS:")), 0, wx.LEFT | wx.TOP, 6)
+        self.vfs_max_values = ["off", "1G", "2G", "5G", "10G", "20G"]
+        vfs_max_labels = [_("Без ограничений"), "1G", "2G", "5G", "10G", "20G"]
+        self.vfs_max_combo = wx.ComboBox(p_xfer, choices=vfs_max_labels, style=wx.CB_DROPDOWN)
+        if xfer["vfs_cache_max_size"] == "off":
+            self.vfs_max_combo.SetSelection(0)
+        elif xfer["vfs_cache_max_size"] in self.vfs_max_values:
+            self.vfs_max_combo.SetSelection(self.vfs_max_values.index(xfer["vfs_cache_max_size"]))
+        else:
+            self.vfs_max_combo.SetValue(xfer["vfs_cache_max_size"])
+        vx.Add(self.vfs_max_combo, 0, wx.EXPAND | wx.ALL, 8)
+
+        vx.Add(wx.StaticText(p_xfer, label=_("Пауза после загрузки на Яндекс.Диск (защита от 500):")), 0, wx.LEFT | wx.TOP, 6)
+        self.yandex_wait_values = ["5s", "3s", "10s", "0s"]
+        yandex_wait_labels = ["5s (" + _("Рекомендуется") + ")", "3s", "10s", "0s (" + _("Отключена") + ")"]
+        self.yandex_wait_combo = wx.ComboBox(p_xfer, choices=yandex_wait_labels, style=wx.CB_READONLY)
+        cur_yw = xfer["yandex_upload_wait"] if xfer["yandex_upload_wait"] in self.yandex_wait_values else "5s"
+        self.yandex_wait_combo.SetSelection(self.yandex_wait_values.index(cur_yw))
+        vx.Add(self.yandex_wait_combo, 0, wx.EXPAND | wx.ALL, 8)
+
+        vx.Add(wx.StaticText(p_xfer, label=_("Формат экспорта Google Документов:")), 0, wx.LEFT | wx.TOP, 6)
+        self.drive_fmt_values = ["docx,xlsx,pptx,svg", "pdf", "odt,ods,odp", "txt,html,csv"]
+        drive_fmt_labels = [
+            "Microsoft Office (docx,xlsx,pptx,svg)",
+            "PDF (pdf)",
+            "OpenDocument (odt,ods,odp)",
+            "Text / HTML / CSV (txt,html,csv)",
+        ]
+        self.drive_fmt_combo = wx.ComboBox(p_xfer, choices=drive_fmt_labels, style=wx.CB_READONLY)
+        cur_df = xfer["drive_export_formats"] if xfer["drive_export_formats"] in self.drive_fmt_values else self.drive_fmt_values[0]
+        self.drive_fmt_combo.SetSelection(self.drive_fmt_values.index(cur_df))
+        vx.Add(self.drive_fmt_combo, 0, wx.EXPAND | wx.ALL, 8)
+
+        p_xfer.SetSizer(vx)
+        self.notebook.AddPage(p_xfer, _("Передача и диски"))
 
         main_v.Add(self.notebook, 1, wx.EXPAND | wx.ALL, 6)
 
@@ -1705,6 +1965,12 @@ class LanguageSettingsDlg(wx.Dialog):
     def get_logging_enabled(self):
         return bool(self.chk_logging.GetValue())
 
+    def get_rclone_channel(self):
+        sel = self.rclone_channel_combo.GetSelection()
+        if sel == wx.NOT_FOUND:
+            return "stable"
+        return self.rclone_channel_values[sel]
+
     def on_open_logs(self, e):
         try:
             import logger
@@ -1716,3 +1982,34 @@ class LanguageSettingsDlg(wx.Dialog):
 
     def get_hotkeys_map(self):
         return dict(self.hotkeys_map)
+
+    def get_transfer_settings_values(self):
+        bw_raw = self.bw_combo.GetValue().strip()
+        if bw_raw == _("Без ограничений") or self.bw_combo.GetSelection() == 0:
+            bw = ""
+        else:
+            bw = bw_raw
+
+        vfs_sel = self.vfs_mode_combo.GetSelection()
+        vfs_mode = self.vfs_mode_values[vfs_sel] if vfs_sel != wx.NOT_FOUND else "full"
+
+        vmax_raw = self.vfs_max_combo.GetValue().strip()
+        if vmax_raw == _("Без ограничений") or self.vfs_max_combo.GetSelection() == 0 or not vmax_raw:
+            vmax = "off"
+        else:
+            vmax = vmax_raw
+
+        yw_sel = self.yandex_wait_combo.GetSelection()
+        y_wait = self.yandex_wait_values[yw_sel] if yw_sel != wx.NOT_FOUND else "5s"
+
+        df_sel = self.drive_fmt_combo.GetSelection()
+        d_fmt = self.drive_fmt_values[df_sel] if df_sel != wx.NOT_FOUND else "docx,xlsx,pptx,svg"
+
+        return {
+            "bwlimit": bw,
+            "transfers": int(self.spin_transfers.GetValue()),
+            "vfs_cache_mode": vfs_mode,
+            "vfs_cache_max_size": vmax,
+            "yandex_upload_wait": y_wait,
+            "drive_export_formats": d_fmt,
+        }

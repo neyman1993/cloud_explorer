@@ -1129,4 +1129,368 @@ msgstr "Open logs folder"
 msgid "Диск не появился в системе (истекло время ожидания). Проверьте драйвер WinFsp и подключение."
 msgstr "Drive did not appear in the system (timed out). Check the WinFsp driver and connection."
 
+msgid "Релизная (стабильная)"
+msgstr "Release (stable)"
 
+msgid "Бета (тестовая)"
+msgstr "Beta (testing)"
+
+msgid "Ветка обновлений rclone:"
+msgstr "rclone update channel:"
+
+msgid "Выбрана ветка rclone"
+msgstr "Selected rclone channel"
+
+msgid "Версия для установки"
+msgstr "Version to install"
+
+msgid "Установить эту версию rclone.exe сейчас?"
+msgstr "Install this version of rclone.exe now?"
+
+
+
+
+msgid "Только показать список (безопасно, без удаления)"
+msgstr "List only (safe, no deletion)"
+
+msgid "Переименовать дубликаты (добавить суффикс)"
+msgstr "Rename duplicates (append suffix)"
+
+msgid "Оставить самый новый, остальные удалить"
+msgstr "Keep newest, delete others"
+
+msgid "Оставить самый старый, остальные удалить"
+msgstr "Keep oldest, delete others"
+
+msgid "Оставить самый большой, остальные удалить"
+msgstr "Keep largest, delete others"
+
+msgid "Оставить самый маленький, остальные удалить"
+msgstr "Keep smallest, delete others"
+
+msgid "Удалить только полностью одинаковые (skip)"
+msgstr "Delete identical files only (skip)"
+
+msgid "Выберите локальную папку"
+msgstr "Select a local folder"
+
+msgid "Синхронизировать с папкой ПК..."
+msgstr "Sync with PC folder..."
+
+msgid "Поиск и удаление дубликатов..."
+msgstr "Find and remove duplicates..."
+
+msgid "Мой диск"
+msgstr "My Drive"
+
+msgid "Доступные мне"
+msgstr "Shared with me"
+
+msgid "Избранные"
+msgstr "Starred"
+
+msgid "Корзина Google Диска"
+msgstr "Google Drive Trash"
+
+msgid "Восстановить из корзины"
+msgstr "Restore from trash"
+
+msgid "Общие диски Google Workspace..."
+msgstr "Google Workspace Shared Drives..."
+
+msgid "Google Диск"
+msgstr "Google Drive"
+
+msgid "Безвозвратное удаление"
+msgstr "Permanent deletion"
+
+msgid "Восстановление из корзины..."
+msgstr "Restoring from trash..."
+
+msgid "Загрузка общих дисков..."
+msgstr "Loading shared drives..."
+
+msgid "Поиск дубликатов..."
+msgstr "Checking for duplicates..."
+
+msgid "Публичная ссылка со сроком"
+msgstr "Expiring public link"
+
+msgid "Поиск и удаление дубликатов"
+msgstr "Find and remove duplicates"
+
+msgid "Выполнить"
+msgstr "Run"
+
+msgid "Синхронизация с папкой ПК"
+msgstr "Sync with PC folder"
+
+msgid "Обзор..."
+msgstr "Browse..."
+
+msgid "Внимание: лишние файлы в папке-получателе, которых нет в источнике, будут удалены!"
+msgstr "Warning: extra files in the destination folder that are not in the source will be deleted!"
+
+msgid "Синхронизировать"
+msgstr "Sync"
+
+msgid "Публичная ссылка удалена"
+msgstr "Public link removed"
+
+msgid "Очистка корзины поддерживается здесь для Яндекс.Диска, Mail.ru и Google Диска"
+msgstr "Emptying trash is supported here for Yandex Disk, Mail.ru, and Google Drive"
+
+msgid "Очистить корзину Google Диска?"
+msgstr "Empty Google Drive trash?"
+
+msgid "Корзина Google Диска очищена"
+msgstr "Google Drive trash emptied"
+
+msgid "Выберите файлы или папки в корзине для восстановления."
+msgstr "Select files or folders in trash to restore."
+
+msgid "Восстановление"
+msgstr "Restore"
+
+msgid "Укажите существующую локальную папку на ПК."
+msgstr "Specify an existing local folder on your PC."
+
+msgid "Синхронизация"
+msgstr "Synchronization"
+
+msgid "Синхронизировать:\n{src}\n→\n{dst}\n\nЛишние файлы в папке назначения будут удалены. Продолжить?"
+msgstr "Sync:\n{src}\n→\n{dst}\n\nExtra files in the destination folder will be deleted. Continue?"
+
+msgid "Контрольные суммы"
+msgstr "Checksums"
+
+msgid "вычисление..."
+msgstr "calculating..."
+
+msgid "не поддерживаются или недоступны"
+msgstr "not supported or unavailable"
+
+msgid "Срок действия ссылки (например 1h, 1d, 7d, 30d):"
+msgstr "Link expiration (e.g. 1h, 1d, 7d, 30d):"
+
+msgid "1 час"
+msgstr "1 hour"
+
+msgid "1 день"
+msgstr "1 day"
+
+msgid "7 дней"
+msgstr "7 days"
+
+msgid "30 дней"
+msgstr "30 days"
+
+msgid "Область проверки:"
+msgstr "Scope:"
+
+msgid "Как искать дубликаты:"
+msgstr "How to match duplicates:"
+
+msgid "По имени файла (актуально для Google Диска)"
+msgstr "By filename (recommended for Google Drive)"
+
+msgid "По содержимому / хешу (--by-hash)"
+msgstr "By content / hash (--by-hash)"
+
+msgid "Действие с дубликатами:"
+msgstr "Action on duplicates:"
+
+msgid "Локальная папка на ПК:"
+msgstr "Local folder on PC:"
+
+msgid "Направление синхронизации:"
+msgstr "Sync direction:"
+
+msgid "ПК → Облако (облачная папка станет точной копией ПК)"
+msgstr "PC → Cloud (cloud folder becomes an exact copy of PC)"
+
+msgid "Облако → ПК (папка на ПК станет точной копией облака)"
+msgstr "Cloud → PC (PC folder becomes an exact copy of cloud)"
+
+msgid "Не удалось удалить публичную ссылку"
+msgstr "Failed to remove public link"
+
+msgid "Публичная ссылка со сроком..."
+msgstr "Expiring public link..."
+
+msgid "Удалить публичную ссылку"
+msgstr "Remove public link"
+
+msgid "Общие диски Google Workspace (Shared Drives) не найдены для этого аккаунта."
+msgstr "No Google Workspace Shared Drives found for this account."
+
+msgid "Общие диски Google Workspace"
+msgstr "Google Workspace Shared Drives"
+
+msgid "Выбранный режим может удалить или переименовать дубликаты в {target}.\n\nПродолжить?"
+msgstr "The selected mode may delete or rename duplicates in {target}.\n\nContinue?"
+
+msgid "Дубликаты"
+msgstr "Duplicates"
+
+msgid "Проверка дубликатов завершена"
+msgstr "Duplicate check finished"
+
+msgid "Результат поиска дубликатов"
+msgstr "Duplicate check result"
+
+msgid "Очистить корзину Google Диска"
+msgstr "Empty Google Drive trash"
+
+msgid "Удалить НАВСЕГДА (мимо корзины)"
+msgstr "Delete PERMANENTLY (bypass trash)"
+
+msgid "Восстановить объект будет невозможно."
+msgstr "This item cannot be recovered."
+
+msgid "Удалить НАВСЕГДА (мимо корзины) выбранные объекты"
+msgstr "Delete selected items PERMANENTLY (bypass trash)"
+
+msgid "Восстановить объекты будет невозможно."
+msgstr "These items cannot be recovered."
+
+msgid "Удалить навсегда"
+msgstr "Delete permanently"
+
+msgid "Ошибка восстановления"
+msgstr "Restore error"
+
+msgid "Дубликатов не найдено."
+msgstr "No duplicates found."
+
+msgid "Ошибка при проверке дубликатов."
+msgstr "Error checking duplicates."
+
+msgid "Текущая папка"
+msgstr "Current folder"
+
+msgid "Весь диск"
+msgstr "Entire drive"
+
+msgid "Папка в облаке"
+msgstr "Cloud folder"
+
+msgid "Восстановлено из корзины"
+msgstr "Restored from trash"
+
+msgid "Не удалось получить список общих дисков."
+msgstr "Failed to list shared drives."
+
+msgid "Шифрование (crypt)"
+msgstr "Encryption (crypt)"
+
+msgid "Создать зашифрованный диск (crypt)"
+msgstr "Create encrypted drive (crypt)"
+
+msgid "Файлы шифруются локально перед отправкой в облако. Если забыть пароль или соль, расшифровать данные невозможно."
+msgstr "Files are encrypted locally before uploading to the cloud. If you lose the password or salt, data cannot be decrypted."
+
+msgid "Создать"
+msgstr "Create"
+
+msgid "Зашифрованный диск (crypt)..."
+msgstr "Encrypted drive (crypt)..."
+
+msgid "Сначала добавьте хотя бы одно обычное облако (например Яндекс.Диск или Google Drive)."
+msgstr "Add at least one regular cloud account first (e.g., Yandex Disk or Google Drive)."
+
+msgid "Базовое облако:"
+msgstr "Base cloud:"
+
+msgid "Папка в базовом облаке:"
+msgstr "Folder in base cloud:"
+
+msgid "Имя зашифрованного диска:"
+msgstr "Encrypted drive name:"
+
+msgid "Пароль шифрования:"
+msgstr "Encryption password:"
+
+msgid "Повторите пароль:"
+msgstr "Confirm password:"
+
+msgid "Соль (второй пароль, необязательно):"
+msgstr "Salt (second password, optional):"
+
+msgid "Шифрование имён файлов и папок:"
+msgstr "Filename and folder name encryption:"
+
+msgid "Полное (standard, рекомендуется)"
+msgstr "Standard (recommended)"
+
+msgid "Обфускация (obfuscate)"
+msgstr "Obfuscate"
+
+msgid "Не шифровать имена (off)"
+msgstr "Do not encrypt names (off)"
+
+msgid "Диск с таким именем уже существует."
+msgstr "A drive with this name already exists."
+
+msgid "Введите пароль шифрования."
+msgstr "Enter an encryption password."
+
+msgid "Пароли не совпадают."
+msgstr "Passwords do not match."
+
+msgid "Создан зашифрованный диск"
+msgstr "Encrypted drive created"
+
+msgid "Зашифрованный диск создан"
+msgstr "Encrypted drive created"
+
+msgid "Не удалось создать зашифрованный диск"
+msgstr "Failed to create encrypted drive"
+
+msgid "Неверный логин или пароль приложения Mail.ru (ошибка 401). Используйте пароль для внешнего приложения Mail.ru."
+msgstr "Invalid Mail.ru login or app password (error 401). Use a Mail.ru external app password."
+
+msgid "Удалить навсегда (мимо корзины)"
+msgstr "Delete permanently (bypass trash)"
+
+msgid "Без ограничений"
+msgstr "Unlimited"
+
+msgid "Полный кэш (full, рекомендуется)"
+msgstr "Full cache (full, recommended)"
+
+msgid "Кэш записи (writes)"
+msgstr "Write cache (writes)"
+
+msgid "Минимальный (minimal)"
+msgstr "Minimal (minimal)"
+
+msgid "Отключён (off)"
+msgstr "Disabled (off)"
+
+msgid "Передача и диски"
+msgstr "Transfers & Drives"
+
+msgid "Ограничение скорости (например 5M или пусто — без ограничений):"
+msgstr "Bandwidth limit (e.g. 5M or empty for unlimited):"
+
+msgid "Одновременных потоков передачи (1–16):"
+msgstr "Concurrent transfer streams (1–16):"
+
+msgid "Режим кэша VFS при монтировании:"
+msgstr "VFS cache mode when mounting:"
+
+msgid "Максимальный размер кэша VFS:"
+msgstr "Maximum VFS cache size:"
+
+msgid "Пауза после загрузки на Яндекс.Диск (защита от 500):"
+msgstr "Post-upload wait for Yandex Disk (prevents 500 error):"
+
+msgid "Рекомендуется"
+msgstr "Recommended"
+
+msgid "Отключена"
+msgstr "Disabled"
+
+msgid "Формат экспорта Google Документов:"
+msgstr "Google Docs export format:"

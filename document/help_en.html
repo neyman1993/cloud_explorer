@@ -46,7 +46,8 @@
 <li><strong>Ctrl+X</strong> — cut selected items for moving inside the cloud.</li>
 <li><strong>Ctrl+V</strong> — paste cut items or upload files/folders from Windows clipboard.</li>
 <li><strong>Ctrl+D</strong> — download selected items.</li>
-<li><strong>Ctrl+L</strong> — copy public link, if supported by the cloud provider and rclone.</li>
+<li><strong>Ctrl+L</strong> — copy public link, if supported by the cloud provider and rclone. The context menu also provides <strong>Expiring public link...</strong> and <strong>Remove public link</strong>.</li>
+<li><strong>Shift+Delete</strong> — delete selected items permanently (bypassing trash on Yandex Disk, Google Drive, and MEGA).</li>
 <li><strong>Ctrl+Shift+N</strong> — create folder.</li>
 <li><strong>Ctrl+Shift+1 / 2 / 3 / 4</strong> — sort by name / size / type / date modified (press again to toggle direction).</li>
 <li><strong>Ctrl+Shift+5</strong> — toggle sort order (ascending / descending).</li>
@@ -66,8 +67,10 @@
 <h2>Transfer windows</h2>
 <p>Each upload, download, or copy opens an independent progress window that can be hidden and restored with Ctrl+4.</p>
 
-<h2>Trash</h2>
-<p>For Yandex Disk and Mail.ru Cloud, you can empty the cloud trash via <strong>File → Empty Trash</strong> or the empty-area context menu.</p>
+<h2>Trash, Google Drive views, duplicates, and encryption</h2>
+<p>For Yandex Disk, Mail.ru Cloud, and Google Drive, you can empty trash from the <strong>File</strong> menu or the empty-area context menu.</p>
+<p>For <strong>Google Drive</strong>, use <strong>View → Google Drive</strong> to switch between <strong>My Drive</strong>, <strong>Shared with me</strong>, <strong>Starred</strong>, and <strong>Google Drive Trash</strong>, restore trashed items, or list <strong>Google Workspace Shared Drives</strong>.</p>
+<p>In <strong>File</strong>, you will also find <strong>Sync with PC folder...</strong> and <strong>Find and remove duplicates...</strong> (by name or content hash). <strong>Properties</strong> (Alt+Enter) computes file checksums asynchronously, and <strong>Accounts management → Encrypted drive (crypt)...</strong> creates an encrypted drive over any cloud.</p>
 
 <h2>Mounting clouds as local drives (This PC)</h2>
 <p>You can mount any cloud as a local Windows drive (e.g., <strong>D:</strong>–<strong>Z:</strong>) from <strong>File → Accounts management → Mount as local drive</strong>. Mounted drives are remembered and automatically restored on the next launch, and file operations in Cloud Explorer automatically refresh the mounted drive cache.</p>
@@ -75,7 +78,7 @@
 <p>While the app is running with mounted drives, Windows Explorer's context menu offers <strong>Cloud Explorer: Copy public link</strong>. When all drives are unmounted or the app exits, drives unmount and registry entries are automatically removed.</p>
 
 <h2>Settings and updates</h2>
-<p>In <strong>File → Settings</strong> (<strong>General</strong> tab), you can choose Language (System language, Русский, English, Türkçe), Theme (System, Light, Dark), Start with Windows, Minimize to system tray, Automatic update check, and manage the <strong>WinFsp</strong> driver. In the <strong>Hotkeys</strong> tab, you can change or reset shortcuts.</p>
+<p>In <strong>File → Settings</strong> (<strong>General</strong> tab), you can choose Language, Theme, rclone update channel (<strong>Release</strong> or <strong>Beta</strong>), Start with Windows, Minimize to system tray, Automatic update check, debug logging, and manage <strong>WinFsp</strong>. Use <strong>Hotkeys</strong> to customize shortcuts, and <strong>Transfers &amp; Drives</strong> for bandwidth limit, concurrent streams, VFS cache mode/size, Yandex post-upload wait, and Google Docs export format.</p>
 <p>Under the <strong>Help</strong> menu, you will find <strong>Check for program update</strong>, <strong>Check for rclone update</strong>, and <strong>About...</strong>.</p>
 
 <h2>Troubleshooting</h2>

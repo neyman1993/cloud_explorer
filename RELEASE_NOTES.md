@@ -1,23 +1,20 @@
 [lang:ru]
-• Запрет запуска второй копии программы (единая блокировка для установочной и портативной версий): при повторном запуске активируется и поднимается уже открытое окно.
-• Новое меню «Вид» с подменю «Сортировка» (по имени, размеру, типу, дате изменения; по возрастанию/убыванию) и «Объём диска», а также перегруппированные меню «Файл» и «Справка».
-• Горячие клавиши сортировки (Ctrl+Shift+1..4 по столбцам, Ctrl+Shift+5 — направление, переназначаются в Настройках) с озвучиванием через NVDA и сохранением выбранной сортировки.
-• Google Drive / Google Photos: добавлены необязательные поля Client ID / Client Secret, импорт client_secret.json, запоминание введённых ключей и подробная инструкция для NVDA (включая добавление адресов в Test users и обновление токена раз в 7 дней в режиме Testing).
-• Предупреждение о самостоятельной настройке API-ключей добавлено в лицензионное соглашение и окно авторизации: если не хотите настраивать Google Cloud, можно подождать сброса лимита у общего клиента rclone или пока не добавлять Google-аккаунт.
-• Исправлено ложное сообщение об успешном монтировании, если диск не появился в системе; добавлено ведение журнала (флажок debug.log и кнопка папки логов в Настройках) и автоматическая запись критических сбоев запуска и ошибок в error.log.
+• В комплект программы возвращён стабильный релиз rclone v1.76.1, а в Настройках добавлен выбор ветки обновлений rclone (Релизная / Бета) с возможностью переключения и отката между ветками.
+• Исправлена критическая ошибка при добавлении MEGA (UnboundLocalError в add_mega) и другие скрытые конфликты локальных переменных перевода, улучшена диагностика ошибки 401 при входе в Mail.ru (использован --obscure).
+• Google Диск: добавлено подменю «Вид → Google Диск» («Мой диск», «Доступные мне», «Избранные», «Корзина Google Диска»), восстановление файлов из корзины (untrash), просмотр общих дисков Google Workspace и настройка форматов экспорта Google Документов.
+• Добавлены удаление навсегда (Shift+Delete, мимо корзины для Яндекс.Диска, Google Диска и MEGA), синхронизация с папкой ПК (sync), поиск/очистка дубликатов (dedupe по имени или хешу), контрольные суммы в «Свойствах», отзыв публичной ссылки (--unlink) и ссылки со сроком действия (--expire).
+• В Настройки добавлена вкладка «Передача и диски» (ограничение скорости, число потоков, режим и размер кэша VFS при монтировании, пауза после загрузки на Яндекс.Диск для крупных файлов). В Управлении аккаунтами добавлено создание зашифрованного диска (crypt).
 
 [lang:en]
-• Single-instance enforcement across both installed and portable builds: launching a second copy brings the existing window (including from tray) to the front.
-• Added View menu with Sort submenu (name, size, type, date modified; ascending/descending) and Drive quota submenu, with cleaner File and Help menus.
-• Added sorting hotkeys (Ctrl+Shift+1..4 for columns, Ctrl+Shift+5 to toggle order; customizable in Settings) with NVDA announcements and persistent sort preferences.
-• Google Drive / Google Photos: added optional Client ID / Client Secret fields, client_secret.json import, saved credential reuse, and step-by-step NVDA guide (covering Test users and the 7-day token refresh in Testing mode).
-• Added disclaimer in the License agreement and authorization dialog regarding custom API keys: users can configure their own Client ID at their own risk, wait for Google's shared rclone limit to reset, or skip adding Google accounts.
-• Fixed false-positive mount success when a drive letter failed to appear in Windows; added debug logging option (debug.log checkbox and Open logs folder button in Settings) plus automatic error.log recording for startup crashes and critical failures.
+• Restored stable rclone v1.76.1 in the release bundle and added an rclone update channel selector (Release / Beta) in Settings with full switching and downgrade support.
+• Fixed a crash when adding MEGA (UnboundLocalError in add_mega) and similar hidden gettext shadowing bugs across the codebase, and improved Mail.ru 401 app-password error reporting (--obscure).
+• Google Drive: added View → Google Drive submenu (My Drive, Shared with me, Starred, Trash), restoring items from trash (untrash), listing Google Workspace Shared Drives, and configurable Google Docs export formats.
+• Added permanent deletion (Shift+Delete bypassing trash for Yandex Disk, Google Drive, and MEGA), PC folder sync, duplicate finder/cleaner (dedupe by name or hash), file checksums in Properties, public link removal (--unlink), and expiring public links (--expire).
+• Added a Transfers & Drives Settings tab (bandwidth limit, transfer concurrency, VFS cache mode/max size, Yandex post-upload wait) and encrypted drive (crypt) creation in Accounts management.
 
 [lang:tr]
-• İkinci kopyanın açılmasını engelleme (kurulumlu ve taşınabilir sürümler arasında ortak kilit): tekrar açıldığında mevcut pencere (tepsiden bile) öne getirilir.
-• Sıralama (ada, boyuta, türe, tarihe göre; artan/azalan) ve Disk alanı alt menülerini içeren yeni Görünüm menüsü; Dosya ve Yardım menüleri düzenlendi.
-• Ayarlarda özelleştirilebilen sıralama kısayolları (Ctrl+Shift+1..4 ve yön için Ctrl+Shift+5), NVDA sesli bildirimi ve sıralama tercihini kaydetme eklendi.
-• Google Drive / Google Photos: isteğe bağlı Client ID / Client Secret alanları, client_secret.json içe aktarma, anahtarları hatırlama ve NVDA için adım adım rehber (Test users ekleme ve Testing modunda 7 günlük belirteç yenileme dahil) eklendi.
-• Lisans sözleşmesi ve yetkilendirme penceresine sorumluluk uyarısı eklendi: kullanıcılar kendi sorumluluğuyla Client ID kullanabilir, ortak rclone sınırının sıfırlanmasını bekleyebilir veya şimdilik Google hesabı eklemeyebilir.
-• Sürücü harfi sistemde görünmediğinde verilen hatalı "bağlandı" bildirimi düzeltildi; Ayarlara hata ayıklama günlüğü (debug.log ve günlük klasörünü aç düğmesi) ile kritik başlatma/çökme hataları için otomatik error.log kaydı eklendi.
+• Pakette kararlı rclone v1.76.1 sürümüne dönüldü ve Ayarlara sürüm geçişi ve geri alma destekli rclone güncelleme kanalı seçimi (Kararlı / Beta) eklendi.
+• MEGA eklerken oluşan çökme hatası (add_mega içindeki UnboundLocalError) ve benzer yerel değişken çakışmaları düzeltildi; Mail.ru 401 uygulama parolası hata mesajı ve --obscure desteği iyileştirildi.
+• Google Drive: Görünüm → Google Drive alt menüsü (Drive'ım, Benimle paylaşılanlar, Yıldızlı, Çöp Kutusu), çöp kutusundan geri yükleme (untrash), Google Workspace Ortak Drive listesi ve Google Dokümanlar dışa aktarma biçimi eklendi.
+• Kalıcı silme (Shift+Delete ile Yandex Disk, Google Drive ve MEGA için çöp kutusunu atlama), PC klasörü eşitleme (sync), yinelenen dosya bulma/temizleme (dedupe), Özellikler içinde sağlama toplamları, genel bağlantıyı kaldırma (--unlink) ve süreli bağlantı (--expire) eklendi.
+• Ayarlara Aktarım ve Sürücüler sekmesi (hız sınırı, aktarım sayısı, VFS önbellek modu/boyutu, Yandex yükleme sonrası bekleme) ve Hesap yönetiminde şifreli disk (crypt) oluşturma eklendi.

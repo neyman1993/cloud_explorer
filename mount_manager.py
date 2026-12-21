@@ -15,7 +15,16 @@ import wx
 
 import accessible_helper
 import logger
-from settings import APP_DIR, CONF_PATH, RCLONE_EXE, apply_theme, run_rclone_full, _
+from settings import (
+    APP_DIR,
+    CONF_PATH,
+    RCLONE_EXE,
+    apply_theme,
+    get_mount_rclone_flags,
+    get_remote_type,
+    run_rclone_full,
+    _,
+)
 
 
 WINFSP_LATEST_API = "https://api.github.com/repos/winfsp/winfsp/releases/latest"
@@ -510,7 +519,7 @@ class MountManager:
             "mount",
             f"{remote_name}:",
             f"{drive_letter}:",
-            "--vfs-cache-mode", "full",
+            *get_mount_rclone_flags(get_remote_type(remote_name)),
             "--dir-cache-time", "10s",
             "--volname", remote_name,
             "--rc",
