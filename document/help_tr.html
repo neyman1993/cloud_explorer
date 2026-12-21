@@ -7,86 +7,94 @@
 
 <h2>Önemli güvenlik bilgisi</h2>
 <p>Program bulutlara bağlanmak için rclone kullanır. Erişim, rclone, yetkilendirme belirteçleri ve bulut servisinin kurallarına bağlıdır.</p>
-<p>rclone yapılandırma dosyası şifreli olarak <strong>rclone.dat</strong> içinde saklanır (geçerli Windows kullanıcı hesabınız için Windows DPAPI ile korunur). Çalışma sırasında geçici <strong>rclone.tmp</strong> dosyası oluşturulur. Bu dosyaları paylaşmayın.</p>
-<p>İlk çalıştırmada lisans sözleşmesi ("OLDUĞU GİBİ") sunulur. Üçüncü taraf API anahtarlarının (kişisel Google Cloud Client ID / Client Secret ve Test users listesi dahil) yapılandırılması tamamen kullanıcının kendi sorumluluğunda ve riskiyle yapılır; geliştirici dış hesap ayarlarından, kotalardan veya kısıtlamalardan sorumlu değildir.</p>
-<p>Programın yalnızca tek bir kopyası çalışabilir (kurulumlu ve taşınabilir sürümler arasında ortak kilit): ikinci kez açıldığında mevcut pencere öne getirilir.</p>
-<p>Başlangıçta program <strong>Cloud Explorer</strong>, <strong>rclone.exe</strong> ve yüklüyse <strong>WinFsp</strong> sürücüsü için güncellemeleri otomatik kontrol eder. Otomatik kontrolü <strong>Dosya → Ayarlar</strong> içinden kapatabilir veya <strong>Yardım</strong> menüsünden manuel olarak kontrol edebilirsiniz.</p>
+<p>rclone yapılandırma dosyası şifreli olarak <strong>rclone.dat</strong> içinde saklanır (Windows DPAPI ile korunur). Çalışma sırasında geçici <strong>rclone.tmp</strong> oluşturulur. Bu dosyaları kimseyle paylaşmayın.</p>
+<p>İlk çalıştırmada lisans sözleşmesi ("OLDUĞU GİBİ") sunulur. Üçüncü taraf API anahtarlarının (kişisel Google Cloud Client ID / Client Secret ve Test users dahil) yapılandırılması tamamen kullanıcının kendi sorumluluğunda ve riskiyle yapılır; geliştirici dış hesap ayarlarından, kotalardan veya kısıtlamalardan sorumlu değildir.</p>
+<p>Aynı anda yalnızca bir program kopyası çalışabilir (kurulumlu ve taşınabilir sürümler arasında ortak kilit): tekrar açıldığında mevcut pencere öne getirilir.</p>
+<p>Başlangıçta <strong>Cloud Explorer</strong>, <strong>rclone.exe</strong> ve yüklüyse <strong>WinFsp</strong> sürücüsü için güncellemeler otomatik kontrol edilir. İsterseniz <strong>Dosya → Ayarlar</strong> içinden kapatabilir veya <strong>Yardım</strong> menüsünden manuel kontrol edebilirsiniz.</p>
 
-<h2>Desteklenen servisler ve Google Drive (Client ID / Test users)</h2>
-<p><strong>Dosya → Hesap yönetimi → Ekle</strong> penceresinde rclone tarafından desteklenen tüm bulut servislerinin aranabilir listesi (Mail.ru, Yandex Disk, Google Drive, Mega, OneDrive, Dropbox, pCloud, Box, Proton Drive, WebDAV, SFTP, FTP, S3 vb.) bulunur. Disk adını boş bırakırsanız servis adı ve kullanıcı adınız otomatik kullanılır.</p>
-<p><strong>Google Drive</strong> veya <strong>Google Photos</strong> varsayılan girişinde <code>403: rate_limit_exceeded</code> hatası alırsanız üç seçeneğiniz vardır:</p>
+<h2>Hesap ekleme ve servis notları</h2>
+<p><strong>Dosya → Hesap yönetimi → Ekle</strong> içinde rclone'un desteklediği tüm bulut servislerinin aranabilir listesi (Mail.ru Cloud, Yandex Disk, Google Drive, OneDrive, Mega, Dropbox, pCloud, Box, Koofr, SugarSync, Zoho, Proton Drive, WebDAV, SFTP, FTP, S3 vb.) bulunur. Disk adını boş bırakırsanız servis adı ve kullanıcı adınız otomatik kullanılır.</p>
 <ul>
-<li>Google Cloud Console'da kendi <strong>Client ID</strong> ve <strong>Client Secret</strong> anahtarlarınızı oluşturun (dikkatle ve kendi sorumluluğunuzda yapın): yetkilendirme penceresindeki düğmelerle Google Cloud Console'u açın → <em>No project selected → New Project</em> → <em>APIs &amp; Services → Library</em> bölümünden <em>Google Drive API</em> (<em>enable this API</em>) etkinleştirin → <em>OAuth consent screen → Get started</em> içinde <em>External</em> seçip tamamlayın (<em>Create</em>) → <em>Create OAuth client</em> (<em>Desktop app</em>) → <em>Download JSON</em> ile indirip programda <strong>client_secret.json dosyasından yükle...</strong> düğmesiyle seçin. Girilen anahtarlar sonraki Google hesapları için hatırlanır.</li>
-<li><strong>Testing modu için zorunlu:</strong> sol menüden <em>Audience → Test users → Add users</em> açarak bağlayacağınız tüm Gmail adreslerini ekleyin (Testing modunda belirteç 7 günde bir Yeniden yetkilendir ile güncellenmelidir).</li>
-<li>İstemezseniz Google'ın ortak rclone istemcisi sınırını sıfırlaması için birkaç saat veya 24 saat bekleyebilir ya da şimdilik Google hesabı eklemeden diğer bulutları kullanabilirsiniz.</li>
+<li><strong>OneDrive:</strong> tarayıcıda Microsoft oturumu açtıktan sonra kurulum otomatik tamamlanır (birden fazla tür veya SharePoint sürücüsü varsa seçim penceresi açılır).</li>
+<li><strong>Mail.ru Cloud:</strong> Mail.ru güvenlik ayarlarından oluşturulan <strong>harici uygulama parolası</strong> gerekir (normal posta parolası 401 hatası verir).</li>
+<li><strong>Google Drive ve Google Photos (<code>403: rate_limit_exceeded</code>):</strong> rclone ortak istemcisi geçici olarak sınırlandıysa üç seçeneğiniz vardır:
+  <ul>
+  <li>Google Cloud Console'da kendi <strong>Client ID</strong> ve <strong>Client Secret</strong> anahtarlarınızı oluşturun (kendi sorumluluğunuzda): <em>New Project</em> → <em>APIs &amp; Services → Library → Google Drive API → enable this API</em> → <em>OAuth consent screen → Get started → External → Create</em> → <em>Create OAuth client (Desktop app) → Download JSON</em> ve <strong>client_secret.json dosyasından yükle...</strong> ile seçin. Girilen anahtarlar sonraki Google hesapları için hatırlanır.</li>
+  <li><strong>Testing modu için zorunlu:</strong> soldan <em>Audience → Test users → Add users</em> açıp bağlayacağınız tüm Gmail adreslerini ekleyin (Testing modunda belirteç 7 günde bir Yeniden yetkilendir ile yenilenmelidir).</li>
+  <li>Sınır sıfırlanana kadar birkaç saat – 24 saat bekleyebilir veya şimdilik diğer bulutları kullanabilirsiniz.</li>
+  </ul>
+</li>
+<li><strong>Şifreli disk (crypt):</strong> <strong>Hesap yönetimi</strong> içindeki <strong>Şifreli disk (crypt)...</strong> düğmesi mevcut bir bulutun herhangi bir klasörü üzerinde şifreli bir bölüm oluşturur (dosya içerikleri ve adları yüklenmeden önce yerel olarak şifrelenir).</li>
 </ul>
 
 <h2>Ana pencere ve menüler</h2>
-<p>Üstte bulut seçimi, altta geçerli yol ve dosya listesi (Ad, Boyut, Tür, Değiştirilme) bulunur. Sütun başlıklarına tıklayarak sıralama yapılabilir (klasörler her zaman üstte kalır) ve sıralama ayarı kaydedilir.</p>
-<p>Üst menü üç bölüme ayrılmıştır:</p>
+<p>Üstte bulut seçimi, altta geçerli yol (ve aktif Google Drive görünüm modu) ile nesne listesi (Ad, Boyut, Tür, Değiştirilme) bulunur. Sütun başlıklarına tıklayarak sıralama yapılır (klasörler üstte kalır) ve tercih kaydedilir.</p>
 <ul>
-<li><strong>Dosya</strong> — hesap yönetimi, dosya/klasör yükleme, klasör oluşturma, arama, çöp kutusunu temizleme, ayarlar, sistem tepsisine küçültme ve çıkış.</li>
-<li><strong>Görünüm</strong> — <strong>Sıralama</strong> alt menüsü (ada, boyuta, türe, tarihe göre; artan/azalan), <strong>Disk alanı</strong> alt menüsü, yenileme ve aktarım pencerelerini gösterme.</li>
-<li><strong>Yardım</strong> — yardım, program ve rclone güncellemelerini kontrol et, hakkında.</li>
+<li><strong>Dosya</strong> — hesap yönetimi, dosya/klasör yükleme, klasör oluşturma, arama, <strong>Bilgisayar klasörüyle eşitle...</strong>, <strong>Yinelenenleri bul ve temizle...</strong>, çöp kutusunu boşaltma, ayarlar, tepsiye küçültme ve çıkış.</li>
+<li><strong>Görünüm</strong> — <strong>Sıralama</strong> alt menüsü, <strong>Disk alanı</strong> alt menüsü, <strong>Google Drive</strong> alt menüsü (Drive'ım, Benimle paylaşılanlar, Yıldızlı, Çöp Kutusu, Çöp kutusundan geri yükle, Ortak Drive'lar), yenileme ve aktarım pencereleri.</li>
+<li><strong>Yardım</strong> — yardım, program ve rclone güncellemeleri, hakkında.</li>
 </ul>
-<p>Çoklu seçim ve Windows Gezgini'nden sürükle-bırak (Drag &amp; Drop) desteklenir.</p>
+<p>Enter klasör ve dosyaları açar, Backspace üst klasöre döner. Çoklu seçim ve sürükle-bırak desteklenir.</p>
 
 <h2>Varsayılan kısayol tuşları</h2>
-<p>Tüm kısayol tuşlarını <strong>Dosya → Ayarlar → Kısayol tuşları</strong> sekmesinden değiştirebilirsiniz.</p>
+<p>Kısayollar <strong>Dosya → Ayarlar → Kısayol tuşları</strong> sekmesinden özelleştirilebilir.</p>
 <ul>
-<li><strong>Enter</strong> — klasörü veya dosyayı varsayılan Windows uygulamasıyla aç.</li>
+<li><strong>Enter</strong> — klasörü aç veya dosyayı geçici klasöre indirip varsayılan Windows programıyla aç.</li>
 <li><strong>Backspace</strong> — üst klasöre git.</li>
-<li><strong>F5</strong> — geçerli klasör listesini yenile.</li>
+<li><strong>F5</strong> — geçerli klasörü yenile.</li>
 <li><strong>F1</strong> — bu yardımı aç.</li>
-<li><strong>F2</strong> — seçili öğeyi yeniden adlandır.</li>
-<li><strong>Delete</strong> — seçili dosya veya klasörleri sil.</li>
-<li><strong>Alt+Enter</strong> — öğe özellikleri.</li>
-<li><strong>Ctrl+F</strong> — arama penceresini aç.</li>
-<li><strong>Ctrl+C</strong> — seçili dosya veya klasörleri Windows panosuna kopyala.</li>
-<li><strong>Ctrl+X</strong> — bulut içinde taşımak için kes.</li>
-<li><strong>Ctrl+V</strong> — kesilen öğeleri yapıştır veya Windows panosundan buluta yükle.</li>
+<li><strong>F2</strong> — yeniden adlandır.</li>
+<li><strong>Delete</strong> — seçili öğeleri sil (destekleyen bulutlarda çöp kutusuna taşır).</li>
+<li><strong>Shift+Delete</strong> — seçili öğeleri <strong>kalıcı olarak</strong> sil, çöp kutusunu atla (Yandex Disk, Google Drive ve MEGA için).</li>
+<li><strong>Alt+Enter</strong> — öğe özellikleri ve dosya <strong>sağlama toplamları</strong> (MD5, SHA1 vb.).</li>
+<li><strong>Ctrl+F</strong> — tek veya tüm bulutlarda arama.</li>
+<li><strong>Ctrl+C / Ctrl+X / Ctrl+V</strong> — bulut içi kopyalama/taşıma veya Windows panosundan yükleme/kopyalama.</li>
 <li><strong>Ctrl+D</strong> — seçili öğeleri indir.</li>
-<li><strong>Ctrl+L</strong> — bulut ve rclone destekliyorsa genel bağlantı kopyala. Sağ tık menüsünde ayrıca <strong>Süreli genel bağlantı...</strong> ve <strong>Genel bağlantıyı kaldır</strong> bulunur.</li>
-<li><strong>Shift+Delete</strong> — seçili öğeleri kalıcı olarak sil (Yandex Disk, Google Drive ve MEGA için çöp kutusunu atlar).</li>
-<li><strong>Ctrl+Shift+N</strong> — yeni klasör oluştur.</li>
-<li><strong>Ctrl+Shift+1 / 2 / 3 / 4</strong> — ada / boyuta / türe / tarihe göre sırala (tekrar basınca yön değişir).</li>
-<li><strong>Ctrl+Shift+5</strong> — sıralama yönünü değiştir (artan / azalan).</li>
-<li><strong>Ctrl+1</strong> — toplam alanı seslendir.</li>
-<li><strong>Ctrl+2</strong> — kullanılan alanı seslendir.</li>
-<li><strong>Ctrl+3</strong> — boş alanı seslendir.</li>
+<li><strong>Ctrl+L</strong> — genel bağlantı kopyala. Sağ tık menüsünde ayrıca <strong>Süreli genel bağlantı...</strong> (1h, 1d, 7d) ve <strong>Genel bağlantıyı kaldır</strong> bulunur.</li>
+<li><strong>Ctrl+Shift+N</strong> — klasör oluştur.</li>
+<li><strong>Ctrl+Shift+1 / 2 / 3 / 4 / 5</strong> — ada / boyuta / türe / tarihe göre sıralama ve yön değişimi.</li>
+<li><strong>Ctrl+1 / 2 / 3</strong> — toplam / kullanılan / boş alanı seslendir.</li>
 <li><strong>Ctrl+4</strong> — aktarım pencerelerini göster.</li>
-<li><strong>Ctrl+M</strong> — sistem tepsisine küçült veya pencereyi geri göster (genel kısayol). «Sistem tepsisine küçült» seçeneği açıkken Alt+F4 pencereyi tepsiye küçültür; tamamen çıkmak için <strong>Dosya → Çıkış</strong> veya tepsi simgesi menüsünü kullanın.</li>
+<li><strong>Ctrl+M</strong> — sistem tepsisine küçült veya geri göster (genel kısayol). Tepsi seçeneği açıkken Alt+F4 tepsiye küçültür; tamamen çıkmak için <strong>Dosya → Çıkış</strong> veya tepsi simgesini kullanın.</li>
 </ul>
 
-<h2>Arama</h2>
-<p>Arama Ctrl+F ile açılır. Tüm bulutlarda veya tek bir bulutta arama yapabilir, uzun aramaları <strong>Durdur</strong> düğmesiyle durdurabilirsiniz. Arama sonuçlarında Enter, Ctrl+C, Ctrl+D, Ctrl+L, F2, Delete, Alt+Enter ve sağ tık menüsü çalışır.</p>
+<h2>Bilgisayar klasörüyle eşitleme ve yinelenenler</h2>
+<p><strong>Eşitleme (Dosya → Bilgisayar klasörüyle eşitle...)</strong> hedef klasörü kaynak klasörün birebir kopyası yapar:</p>
+<ul>
+<li><strong>PC → Bulut:</strong> yerel klasördeki yeni/değişen dosyaları buluta yükler ve PC'de artık olmayan fazla bulut dosyalarını <strong>siler</strong>.</li>
+<li><strong>Bulut → PC:</strong> buluttaki yeni/değişen dosyaları indirir ve bulutta bulunmayan fazla yerel dosyaları <strong>siler</strong>.</li>
+</ul>
+<p>Dosya silmeden kopyalama için normal yükleme/indirme (Ctrl+V, Ctrl+D veya Dosya menüsü) kullanın.</p>
+<p><strong>Yinelenenleri bul ve temizle</strong> geçerli klasörü veya tüm diski dosya adına (Google Drive için ideal) ya da içerik karmasına (<code>--by-hash</code>) göre tarar. <em>Yalnızca listele</em> modu dosya silmeden rapor verir.</p>
 
-<h2>Dosya açma, kopyalama ve yükleme</h2>
-<p>Enter ile açılan dosyalar geçici klasöre indirilir ve çıkışta otomatik temizlenir. <strong>Dosya</strong> menüsünden, Windows Gezgini'nden Ctrl+V ile veya sürükle-bırak ile dosya ve klasör yükleyebilirsiniz.</p>
+<h2>Çöp kutusu ve Google Drive görünümleri</h2>
+<ul>
+<li><strong>Yandex Disk, Mail.ru ve Google Drive:</strong> çöp kutusunu <strong>Dosya</strong> menüsünden veya boş alandaki sağ tık menüsünden boşaltabilirsiniz.</li>
+<li><strong>Google Drive (Görünüm → Google Drive):</strong> <strong>Benimle paylaşılanlar</strong>, <strong>Yıldızlı</strong> veya <strong>Google Drive Çöp Kutusu</strong> görünümlerine geçebilir, çöp kutusundaki öğeleri <strong>Çöp kutusundan geri yükle</strong> ile kurtarabilir ve <strong>Ortak Drive'ları</strong> listeleyebilirsiniz.</li>
+</ul>
 
-<h2>Aktarım pencereleri</h2>
-<p>Yükleme, indirme ve kopyalama işlemlerinde bağımsız ilerleme penceresi açılır; gizlenip Ctrl+4 ile tekrar açılabilir.</p>
-
-<h2>Çöp kutusu, Google Drive görünümleri, yinelenenler ve şifreleme</h2>
-<p>Yandex Disk, Mail.ru Cloud ve Google Drive için <strong>Dosya</strong> menüsünden veya boş alandaki sağ tık menüsünden çöp kutusunu boşaltabilirsiniz.</p>
-<p><strong>Google Drive</strong> için <strong>Görünüm → Google Drive</strong> alt menüsünden <strong>Drive'ım</strong>, <strong>Benimle paylaşılanlar</strong>, <strong>Yıldızlı</strong> ve <strong>Google Drive Çöp Kutusu</strong> arasında geçiş yapabilir, silinen öğeleri geri yükleyebilir ve <strong>Google Workspace Ortak Drive'ları</strong> listeleyebilirsiniz.</p>
-<p><strong>Dosya</strong> menüsünde <strong>Bilgisayar klasörüyle eşitle...</strong> ve <strong>Yinelenenleri bul ve temizle...</strong> (ada veya içeriğe göre) yer alır. <strong>Özellikler</strong> (Alt+Enter) penceresi dosyalar için sağlama toplamlarını (MD5/SHA1 vb.) hesaplar; <strong>Hesap yönetimi → Şifreli disk (crypt)...</strong> ile herhangi bir bulut üzerinde şifreli alan oluşturabilirsiniz.</p>
-
-<h2>Bulutları yerel disk olarak bağlama (Bu Bilgisayar)</h2>
-<p>Herhangi bir bulutu <strong>Dosya → Hesap yönetimi</strong> içinden Windows'ta yerel disk (örneğin <strong>D:</strong>–<strong>Z:</strong>) olarak bağlayabilirsiniz. Bağlı diskler hatırlanır ve sonraki açılışta otomatik geri bağlanır; program arayüzünden yapılan dosya işlemlerinde bağlı diskin önbelleği otomatik yenilenir.</p>
-<p><strong>WinFsp</strong> sürücüsü yüklü değilse program yükleyicisini otomatik indirip başlatmayı önerir. WinFsp'yi <strong>Dosya → Ayarlar → WinFsp Sürücüsü (yükle / kaldır)...</strong> üzerinden yönetebilirsiniz.</p>
-<p>Program açıkken ve disk bağlıyken Windows Gezgini sağ tık menüsünde <strong>Cloud Explorer: Genel bağlantıyı kopyala</strong> görünür; disklerin bağlantısı kesildiğinde veya çıkışta kayıt defterinden otomatik silinir.</p>
+<h2>Bulutları yerel disk veya klasör olarak bağlama</h2>
+<p><strong>Dosya → Hesap yönetimi → Yerel disk olarak bağla</strong> ile herhangi bir bulutu iki şekilde bağlayabilirsiniz:</p>
+<ul>
+<li><strong>Windows sürücü harfi</strong> (ör. <strong>D:</strong>–<strong>Z:</strong>) ile "Bu Bilgisayar" altında.</li>
+<li><strong>Yerel Windows klasörü</strong> (ör. <code>C:\Users\Ad\Clouds\yandex</code>). Üst klasör var olmalıdır; bağlama klasörü bağlantı sırasında otomatik oluşturulur (boş bir klasör seçilirse otomatik hazırlanır; dolu klasör kullanılamaz).</li>
+<li><strong>Bulut içi alt klasör:</strong> isteğe bağlı olarak bulut içinde belirli bir klasör yolu (ör. <code>Is/Belgeler</code>) girip yalnızca o klasörü bağlayabilirsiniz.</li>
+</ul>
+<p>Bağlı diskler ve klasörler hatırlanır ve açılışta otomatik bağlanır. <strong>WinFsp</strong> yüklü değilse program yüklemeyi önerir; <strong>Dosya → Ayarlar → WinFsp Sürücüsü...</strong> üzerinden yönetilebilir. Bağlantı aktifken Windows Gezgini sağ tık menüsünde <strong>Cloud Explorer: Genel bağlantıyı kopyala</strong> görünür; tüm bağlantılar kesildiğinde veya çıkışta kayıt defterinden otomatik silinir.</p>
 
 <h2>Ayarlar ve güncellemeler</h2>
-<p><strong>Dosya → Ayarlar → Genel</strong> sekmesinden Dil, Tema, <strong>rclone güncelleme kanalı</strong> (<strong>Kararlı</strong> veya <strong>Beta</strong>), Windows ile başlatma, Sistem tepsisine küçültme, Otomatik güncelleme kontrolü, hata ayıklama günlüğü ve <strong>WinFsp</strong> sürücüsünü yönetebilirsiniz. <strong>Kısayol tuşları</strong> sekmesinden kısayolları, <strong>Aktarım ve Sürücüler</strong> sekmesinden hız sınırı, aktarım sayısı, VFS önbellek modu/boyutu, Yandex yükleme sonrası bekleme ve Google Dokümanlar dışa aktarma biçimini ayarlayabilirsiniz.</p>
-<p><strong>Yardım</strong> menüsünde <strong>Program güncellemesini kontrol et</strong>, <strong>rclone güncellemesini kontrol et</strong> ve <strong>Hakkında...</strong> seçenekleri bulunur.</p>
+<p><strong>Dosya → Ayarlar</strong> üç sekmeden oluşur:</p>
+<ul>
+<li><strong>Genel:</strong> dil, tema, <strong>rclone güncelleme kanalı</strong> (Kararlı veya Beta), Windows ile başlatma, tepsiye küçültme, otomatik güncelleme, <strong>Çalışma günlüğünü etkinleştir (debug.log)</strong>, <strong>Günlük klasörünü aç</strong> ve <strong>WinFsp</strong> yönetimi.</li>
+<li><strong>Kısayol tuşları:</strong> kısayolları özelleştirme ve sıfırlama.</li>
+<li><strong>Aktarım ve Sürücüler:</strong> hız sınırı (<code>--bwlimit</code>), aktarım sayısı (1–16), VFS önbellek modu ve boyutu, Yandex yükleme sonrası bekleme süresi ve Google Dokümanlar dışa aktarma biçimi.</li>
+</ul>
 
 <h2>Sorun giderme</h2>
 <ul>
-<li>İnternet bağlantısını kontrol edin.</li>
+<li>Günlük klasöründeki <strong>error.log</strong> dosyasına bakın (<strong>Dosya → Ayarlar → Günlük klasörünü aç</strong>) — başlatma, yetkilendirme ve bağlama hataları <code>debug.log</code> kapalı olsa bile buraya otomatik kaydedilir.</li>
+<li>Ayrıntılı inceleme için Ayarlarda <strong>debug.log</strong> günlüğünü açıp işlemi tekrarlayın.</li>
 <li><strong>Yardım</strong> menüsünden program ve rclone güncellemelerini kontrol edin.</li>
-<li><strong>Dosya → Hesap yönetimi</strong> içinden <strong>Yeniden yetkilendir</strong> seçeneğini kullanın.</li>
-<li><strong>rclone.exe</strong> dosyasının programın yanındaki <strong>lib</strong> klasöründe olduğundan emin olun.</li>
-<li>Başlatma veya disk bağlama hatası oluşursa günlük klasöründeki <strong>error.log</strong> dosyasına bakın (günlük kapalı olsa bile otomatik oluşturulur); ayrıntılı günlük için <strong>Dosya → Ayarlar</strong> içinden <strong>Çalışma günlüğünü etkinleştir (debug.log)</strong> seçeneğini açıp <strong>Günlük klasörünü aç</strong> düğmesini kullanabilirsiniz.</li>
+<li>Sorun yaşarsanız <strong>Dosya → Hesap yönetimi</strong> içinden <strong>Yeniden yetkilendir</strong> düğmesini kullanın ve <code>lib\rclone.exe</code> ile WinFsp kurulumunu doğrulayın.</li>
 </ul>
 </body></html>

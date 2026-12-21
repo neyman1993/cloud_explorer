@@ -104,9 +104,20 @@ def _write_mounts_state(mounts_dict):
             unregister_explorer_link_menu()
             return
 
+        letters = {}
+        folders = {}
+        for rem, info in mounts_dict.items():
+            entry = {"remote": rem, "subpath": info.get("subpath", "")}
+            tgt = info.get("target") or info.get("letter", "")
+            if len(tgt) == 1 and tgt.isalpha():
+                letters[tgt.upper()] = entry
+            elif tgt:
+                folders[os.path.abspath(tgt)] = entry
+
         payload = {
             "pid": os.getpid(),
-            "letters": {info["letter"]: rem for rem, info in mounts_dict.items()},
+            "letters": letters,
+            "folders": folders,
         }
         with open(MOUNTS_STATE_FILE, "w", encoding="utf-8") as f:
             json.dump(payload, f, ensure_ascii=False)
@@ -145,14 +156,36 @@ def handle_cli_link(target_path):
             unregister_explorer_link_menu()
             return
 
-        drive, rest = os.path.splitdrive(os.path.abspath(target_path))
+        abs_target = os.path.abspath(target_path)
+        drive, rest = os.path.splitdrive(abs_target)
         letter = drive.rstrip(":").upper()
-        remote = (state.get("letters") or {}).get(letter)
+        entry = (state.get("letters") or {}).get(letter)
+        rel_path = rest.lstrip("\\/").replace("\\", "/")
+
+        if not entry:
+            abs_norm = os.path.normcase(abs_target)
+            for fpath, finfo in (state.get("folders") or {}).items():
+                fnorm = os.path.normcase(os.path.abspath(fpath).rstrip("\\/"))
+                if abs_norm == fnorm or abs_norm.startswith(fnorm + os.sep):
+                    entry = finfo
+                    suffix = abs_target[len(fpath.rstrip("\\/")):].lstrip("\\/").replace("\\", "/")
+                    rel_path = suffix
+                    break
+
+        if not entry:
+            return
+
+        if isinstance(entry, dict):
+            remote = entry.get("remote", "")
+            subpath = (entry.get("subpath") or "").strip("/")
+        else:
+            remote = str(entry)
+            subpath = ""
         if not remote:
             return
 
-        rel_path = rest.lstrip("\\/").replace("\\", "/")
-        remote_target = f"{remote}:{rel_path}" if rel_path else f"{remote}:"
+        full_rel = "/".join(x for x in (subpath, rel_path) if x)
+        remote_target = f"{remote}:{full_rel}" if full_rel else f"{remote}:"
 
         from settings import decrypt_config
         decrypt_config()
@@ -482,26 +515,62 @@ class MountManager:
             info = self._mounts.get(remote_name)
             return info["letter"] if info else None
 
-    def mount_remote(self, remote_name, drive_letter):
+    def mount_remote(self, remote_name, target_spec, cloud_subpath=""):
         remote_name = remote_name.strip().rstrip(":")
-        drive_letter = drive_letter.strip().rstrip(":").upper()
+        raw_target = str(target_spec or "").strip()
+        subpath = str(cloud_subpath or "").strip().strip("/\\").replace("\\", "/")
 
         if self.get_mount_letter(remote_name):
             return False, _("Этот диск уже подключён.")
 
-        if os.path.exists(f"{drive_letter}:\\"):
-            return False, f"{_('Буква диска уже занята')}: {drive_letter}:"
+        if not raw_target:
+            return False, _("Не указана буква диска или папка для монтирования.")
+
+        clean_ltr = raw_target.rstrip(":")
+        is_letter = len(clean_ltr) == 1 and clean_ltr.isalpha()
+
+        if is_letter:
+            target_id = clean_ltr.upper()
+            mount_point = f"{target_id}:"
+            check_dir = f"{target_id}:\\"
+            if os.path.exists(check_dir):
+                err_msg = f"{_('Буква диска уже занята')}: {target_id}:"
+                logger.log_error(f"Mount aborted ({remote_name} -> {mount_point}): drive letter in use")
+                return False, err_msg
+        else:
+            folder_path = os.path.abspath(raw_target.rstrip("\\/"))
+            target_id = folder_path
+            mount_point = folder_path
+            check_dir = folder_path
+            parent_dir = os.path.dirname(folder_path)
+            if not parent_dir:
+                err_msg = _("Укажите вложенную папку (например C:\\Clouds\\MyDisk), а не корень диска.")
+                logger.log_error(f"Mount aborted ({remote_name} -> {mount_point}): root path")
+                return False, err_msg
+            try:
+                os.makedirs(parent_dir, exist_ok=True)
+                if os.path.exists(folder_path):
+                    if os.path.isdir(folder_path) and not os.listdir(folder_path):
+                        os.rmdir(folder_path)
+                    else:
+                        err_msg = _("Папка монтирования уже существует и не пуста. Выберите пустую или новую папку.")
+                        logger.log_error(f"Mount aborted ({remote_name} -> {mount_point}): folder exists and not empty")
+                        return False, err_msg
+            except Exception as ex:
+                logger.log_error(f"Mount folder prep error ({remote_name} -> {mount_point}): {ex}")
+                return False, str(ex)
 
         if not is_winfsp_installed():
             err_msg = _("Драйвер WinFsp не установлен.")
-            logger.log(f"Mount aborted ({remote_name} -> {drive_letter}:): WinFsp not installed")
+            logger.log_error(f"Mount aborted ({remote_name} -> {mount_point}): WinFsp not installed")
             return False, err_msg
 
         si = subprocess.STARTUPINFO()
         si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
         si.wShowWindow = 0
 
-        mount_log = os.path.join(tempfile.gettempdir(), f"ce_mount_{drive_letter}.log")
+        safe_log_tag = re.sub(r"[^A-Za-z0-9_-]+", "_", target_id)[:24]
+        mount_log = os.path.join(tempfile.gettempdir(), f"ce_mount_{safe_log_tag}.log")
         try:
             if os.path.exists(mount_log):
                 os.remove(mount_log)
@@ -512,16 +581,18 @@ class MountManager:
         rc_user = "ce"
         rc_pass = uuid.uuid4().hex
         log_lvl = "INFO" if logger.is_logging_enabled() else "NOTICE"
+        source_spec = f"{remote_name}:{subpath}" if subpath else f"{remote_name}:"
+        safe_volname = re.sub(r'[\\/:*?"<>|]+', "_", remote_name).strip()[:32] or "Cloud"
 
         cmd = [
             RCLONE_EXE,
             "--config", CONF_PATH,
             "mount",
-            f"{remote_name}:",
-            f"{drive_letter}:",
+            source_spec,
+            mount_point,
             *get_mount_rclone_flags(get_remote_type(remote_name)),
             "--dir-cache-time", "10s",
-            "--volname", remote_name,
+            "--volname", safe_volname,
             "--rc",
             "--rc-addr", f"127.0.0.1:{rc_port}",
             "--rc-user", rc_user,
@@ -529,7 +600,7 @@ class MountManager:
             "--log-level", log_lvl,
             "--log-file", mount_log,
         ]
-        logger.log(f"Mounting {remote_name}: on {drive_letter}: (log_level={log_lvl})")
+        logger.log(f"Mounting {source_spec} on {mount_point} (log_level={log_lvl})")
 
         def _read_mount_log():
             try:
@@ -549,37 +620,39 @@ class MountManager:
                 stderr=subprocess.DEVNULL,
             )
         except Exception as ex:
-            logger.log_error(f"Mount Popen error ({remote_name} -> {drive_letter}:): {ex}")
+            logger.log_error(f"Mount Popen error ({source_spec} -> {mount_point}): {ex}")
             return False, str(ex)
 
         mount_entry = {
-            "letter": drive_letter,
+            "letter": target_id,
+            "target": target_id,
+            "subpath": subpath,
             "proc": proc,
             "rc_port": rc_port,
             "rc_user": rc_user,
             "rc_pass": rc_pass,
         }
 
-        for _i in range(60):
+        for _i in range(120):
             if proc.poll() is not None:
                 err_txt = _read_mount_log()
-                logger.log_error(f"Mount process exited ({remote_name} -> {drive_letter}: code={proc.returncode}): {err_txt}")
+                logger.log_error(f"Mount process exited ({source_spec} -> {mount_point} code={proc.returncode}): {err_txt}")
                 return False, (err_txt or _("Не удалось подключить диск."))
-            if os.path.isdir(f"{drive_letter}:\\"):
+            if os.path.isdir(check_dir):
                 mlog = _read_mount_log()
                 if mlog:
-                    logger.log(f"Mount log ({remote_name} -> {drive_letter}:):\n{mlog}")
+                    logger.log(f"Mount log ({source_spec} -> {mount_point}):\n{mlog}")
                 with self._lock:
                     self._mounts[remote_name] = mount_entry
                     snapshot = dict(self._mounts)
                 _write_mounts_state(snapshot)
-                return True, f"{remote_name} -> {drive_letter}:"
+                return True, f"{source_spec} -> {mount_point}"
             time.sleep(0.2)
 
-        # Timed out waiting for the drive letter to appear in Windows
+        # Timed out waiting for the drive/folder mount point to appear in Windows
         err_txt = _read_mount_log()
         self._stop_proc(proc)
-        logger.log_error(f"Mount timeout ({remote_name} -> {drive_letter}: drive did not appear): {err_txt}")
+        logger.log_error(f"Mount timeout ({source_spec} -> {mount_point}: did not appear): {err_txt}")
         detail = _("Диск не появился в системе (истекло время ожидания). Проверьте драйвер WinFsp и подключение.")
         if err_txt:
             detail = f"{detail}\n\n{err_txt[-600:]}"

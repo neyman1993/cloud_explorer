@@ -63,9 +63,6 @@ SIMPLE_OAUTH_PROVIDERS = {
     "box",
     "pcloud",
     "google photos",
-    "sugarsync",
-    "zoho",
-    "koofr",
     "putio",
 }
 
@@ -780,9 +777,12 @@ class DiskManager(wx.Dialog):
         mounted = self._mounted_map()
         labels = []
         for name in self._ordered_remotes:
-            ltr = mounted.get(name)
-            if ltr:
-                labels.append(f"{name}: [{_('Локальный диск')} {ltr}:]")
+            tgt = mounted.get(name)
+            if tgt:
+                if len(tgt) == 1 and tgt.isalpha():
+                    labels.append(f"{name}: [{_('Локальный диск')} {tgt}:]")
+                else:
+                    labels.append(f"{name}: [{_('Папка')} {tgt}]")
             else:
                 labels.append(f"{name}:")
         return labels
@@ -1115,15 +1115,16 @@ class DiskManager(wx.Dialog):
                 )
                 continue
 
-            cmd = ["config", "create", name, backend_type]
+            cmd = ["config", "create", name, backend_type, "--obscure"]
             for k, v in params.items():
                 cmd += [k, v]
 
-            stdout, stderr, code = run_rclone_full(cmd, timeout=120)
-            if code != 0:
+            ok_cfg, err_cfg = self._run_generic_config_flow(CONF_PATH, name, backend_type, cmd)
+            if not ok_cfg:
+                logger.log_error(f"Generic provider setup failed ({backend_type}/{name}): {err_cfg}")
                 self.show_short_message(
                     _("Ошибка"),
-                    f"{_('Не удалось добавить диск')}:\n{stderr or stdout}",
+                    f"{_('Не удалось добавить диск')}:\n{err_cfg}",
                     wx.ICON_ERROR,
                 )
                 continue
@@ -1344,6 +1345,156 @@ class DiskManager(wx.Dialog):
 
         return cmd
 
+    def _choose_config_option_sync(self, opt, backend_label, parent_win=None):
+        """
+        Выбирает ответ для шага rclone `--non-interactive`.
+        Если у выбора несколько вариантов (например, тип или диск OneDrive),
+        показывает доступный список пользователю из UI-потока.
+        """
+        opt_name = (opt.get("Name") or "").strip()
+        examples = opt.get("Examples") or []
+        default_val = opt.get("Default")
+
+        if opt_name in ("config_shared_client_id", "config_is_local", "config_refresh_token"):
+            return "true"
+
+        if isinstance(examples, list) and len(examples) > 1 and opt_name in (
+            "config_type",
+            "config_driveid",
+            "config_team_drive",
+        ):
+            labels = []
+            values = []
+            default_idx = 0
+            for idx, ex in enumerate(examples):
+                val = "" if ex.get("Value") is None else str(ex.get("Value"))
+                hlp = (ex.get("Help") or "").strip()
+                lbl = f"{hlp} ({val})" if hlp and hlp != val else (hlp or val)
+                labels.append(lbl)
+                values.append(val)
+                if default_val is not None and val == str(default_val):
+                    default_idx = idx
+
+            holder = {"val": values[default_idx] if values else ""}
+            ev = threading.Event()
+            win = parent_win or self
+            title = f"{backend_label}: {_('Выбор параметра')}"
+            prompt = (opt.get("Help") or opt_name).strip().splitlines()[0]
+
+            def ask():
+                try:
+                    if win and not win.IsBeingDeleted():
+                        dlg = wx.SingleChoiceDialog(win, prompt, title, labels)
+                        dlg.SetSelection(default_idx)
+                        if dlg.ShowModal() == wx.ID_OK:
+                            sel = dlg.GetSelection()
+                            if 0 <= sel < len(values):
+                                holder["val"] = values[sel]
+                        else:
+                            holder["val"] = None
+                        dlg.Destroy()
+                finally:
+                    ev.set()
+
+            wx.CallAfter(ask)
+            ev.wait(timeout=300)
+            return holder["val"]
+
+        if isinstance(examples, list) and len(examples) == 1:
+            val = examples[0].get("Value")
+            return "" if val is None else str(val)
+
+        if isinstance(default_val, bool):
+            return "true" if default_val else "false"
+        if default_val is not None:
+            return str(default_val)
+        return ""
+
+    def _execute_rclone_config_steps(
+        self,
+        conf_path,
+        section_name,
+        backend_type,
+        initial_args,
+        backend_label,
+        state=None,
+        parent_win=None,
+    ):
+        """
+        Выполняет `rclone config create` в режиме `--non-interactive --continue`,
+        корректно проходя многошаговую авторизацию (OneDrive, Google Drive, Zoho и др.).
+        """
+        si = subprocess.STARTUPINFO()
+        si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+        si.wShowWindow = 0
+
+        cmd = [RCLONE_EXE, "--config", conf_path, *initial_args, "--non-interactive"]
+        for _step in range(25):
+            if state and state.get("cancelled"):
+                return False, ""
+            proc = subprocess.Popen(
+                cmd,
+                startupinfo=si,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                encoding="utf-8",
+                errors="ignore",
+            )
+            if state is not None:
+                state["proc"] = proc
+            stdout_txt, stderr_txt = proc.communicate()
+
+            if state and state.get("cancelled"):
+                return False, ""
+            if proc.returncode != 0:
+                detail = (stderr_txt or stdout_txt or _("Авторизация не завершена.")).strip()
+                logger.log_error(f"rclone config step failed ({backend_type}): {detail}")
+                return False, detail
+
+            raw = (stdout_txt or "").strip()
+            if not raw:
+                return True, ""
+
+            try:
+                resp = json.loads(raw)
+            except Exception:
+                return True, ""
+
+            rstate = (resp.get("State") or "").strip()
+            if not rstate:
+                return True, ""
+
+            opt = resp.get("Option") or {}
+            ans = self._choose_config_option_sync(opt, backend_label, parent_win=parent_win)
+            if ans is None:
+                return False, _("Авторизация отменена")
+
+            cmd = [
+                RCLONE_EXE,
+                "--config", conf_path,
+                "config", "create",
+                section_name, backend_type,
+                "--non-interactive",
+                "--continue",
+                "--state", rstate,
+                "--result", str(ans),
+            ]
+
+        return False, _("Превышено число шагов настройки rclone.")
+
+    def _run_generic_config_flow(self, conf_path, section_name, backend_type, config_args):
+        return self._execute_rclone_config_steps(
+            conf_path=conf_path,
+            section_name=section_name,
+            backend_type=backend_type,
+            initial_args=config_args,
+            backend_label=backend_type,
+            state=None,
+            parent_win=self,
+        )
+
     def run_oauth_isolated(self, user_name, backend_type, backend_label, overwrite=False, client_id="", client_secret=""):
         fd, tmp_conf = tempfile.mkstemp(prefix="ce_oauth_", suffix=".conf")
         os.close(fd)
@@ -1400,27 +1551,27 @@ class DiskManager(wx.Dialog):
             final_name = user_name
 
             try:
-                proc = subprocess.Popen(
-                    cmd,
-                    startupinfo=si,
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.PIPE,
-                    text=True,
-                    encoding="utf-8",
-                    errors="ignore",
+                initial_args = cmd[3:]  # strip RCLONE_EXE, --config, tmp_conf
+                ok_steps, step_err = self._execute_rclone_config_steps(
+                    conf_path=tmp_conf,
+                    section_name=tmp_section,
+                    backend_type=backend_type,
+                    initial_args=initial_args,
+                    backend_label=backend_label,
+                    state=state,
+                    parent_win=wait_dlg,
                 )
-                state["proc"] = proc
-                stdout_unused, stderr = proc.communicate()
 
                 if state["cancelled"]:
                     err_msg = ""
-                elif proc.returncode != 0:
-                    err_msg = (stderr or _("Авторизация не завершена.")).strip()
+                elif not ok_steps:
+                    err_msg = (step_err or _("Авторизация не завершена.")).strip()
                 else:
                     # Проверяем доступ на временном конфиге
                     val_res = subprocess.run(
                         [RCLONE_EXE, "--config", tmp_conf, "lsd", f"{tmp_section}:", "--max-depth", "1"],
                         startupinfo=si,
+                        stdin=subprocess.DEVNULL,
                         capture_output=True,
                         text=True,
                         encoding="utf-8",
@@ -1429,6 +1580,7 @@ class DiskManager(wx.Dialog):
                     )
                     if val_res.returncode != 0:
                         err_msg = (val_res.stderr or _("Не удалось проверить доступ к диску после авторизации.")).strip()
+                        logger.log_error(f"OAuth validation lsd failed ({backend_type}): {err_msg}")
                     else:
                         if not final_name:
                             login = _extract_login_from_userinfo(tmp_conf, tmp_section, backend_type)
@@ -1459,6 +1611,7 @@ class DiskManager(wx.Dialog):
             except Exception as ex:
                 if not state["cancelled"]:
                     err_msg = str(ex)
+                    logger.log_error(f"OAuth exception ({backend_type}): {ex}")
             finally:
                 try:
                     if os.path.exists(tmp_conf):

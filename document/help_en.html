@@ -6,87 +6,97 @@
 <p><strong>Cloud Explorer</strong> is an accessible application for managing cloud storage using rclone. It is designed for keyboard and screen reader users (including NVDA).</p>
 
 <h2>Important security information</h2>
-<p>The application uses rclone to connect to cloud services. Access depends on rclone, authorization tokens, and the rules of each cloud provider.</p>
-<p>The configuration is stored encrypted in <strong>rclone.dat</strong> (protected by Windows DPAPI for your user account). A temporary <strong>rclone.tmp</strong> file is created during runtime. Do not share these files.</p>
+<p>The application uses rclone to connect to cloud services. Access depends on rclone, authorization tokens, and each provider's policies.</p>
+<p>The rclone configuration is stored encrypted in <strong>rclone.dat</strong> (protected by Windows DPAPI for your user account). A temporary <strong>rclone.tmp</strong> file is created during runtime. Do not share these files.</p>
 <p>On first launch, you accept the license agreement (AS IS). Configuring third-party API keys (including personal Google Cloud Client ID / Client Secret and Test users) is done by the user at their own risk; the developer assumes no responsibility for external developer account settings, quotas, or restrictions.</p>
 <p>Only one instance of the app can run at a time (shared lock across installed and portable builds). Launching a second copy automatically brings the existing window to the front.</p>
-<p>On startup, the app automatically checks for updates to <strong>Cloud Explorer</strong>, <strong>rclone.exe</strong>, and the <strong>WinFsp</strong> driver (if installed). You can disable automatic checks in <strong>File → Settings</strong> or check manually from the <strong>Help</strong> menu.</p>
+<p>On startup, the app automatically checks for updates to <strong>Cloud Explorer</strong>, <strong>rclone.exe</strong>, and <strong>WinFsp</strong> (if installed). You can disable automatic checks in <strong>File → Settings</strong> or check manually from <strong>Help</strong>.</p>
 
-<h2>Supported services &amp; Google Drive (Client ID / Test users)</h2>
-<p>In <strong>File → Accounts management → Add</strong>, a searchable list provides all cloud backends supported by rclone (Mail.ru Cloud, Yandex Disk, Google Drive, Mega, OneDrive, Dropbox, pCloud, Box, Proton Drive, WebDAV, SFTP, FTP, S3, and many more). Leave the drive name empty to automatically use the service name and your login.</p>
-<p>If default sign-in for <strong>Google Drive</strong> or <strong>Google Photos</strong> fails with <code>403: rate_limit_exceeded</code>, you have three options:</p>
+<h2>Adding accounts &amp; provider notes</h2>
+<p>In <strong>File → Accounts management → Add</strong>, a searchable list provides all cloud backends supported by rclone (Mail.ru Cloud, Yandex Disk, Google Drive, OneDrive, Mega, Dropbox, pCloud, Box, Koofr, SugarSync, Zoho, Proton Drive, WebDAV, SFTP, FTP, S3, and dozens more). Leave the drive name empty to auto-generate it from the service name and your login.</p>
 <ul>
-<li>Create your own <strong>Client ID</strong> and <strong>Client Secret</strong> in Google Cloud Console (proceed carefully at your own risk): use the buttons in the authorization dialog to open Google Cloud Console → <em>No project selected → New Project</em> → in <em>APIs &amp; Services → Library</em> enable <em>Google Drive API</em> (<em>enable this API</em>) → in <em>OAuth consent screen → Get started</em> choose <em>External</em> and finish (<em>Create</em>) → click <em>Create OAuth client</em> (<em>Desktop app</em>) → click <em>Download JSON</em> and import it with <strong>Load from client_secret.json...</strong>. Entered keys are remembered for additional Google accounts.</li>
-<li><strong>Required for Testing mode:</strong> open <em>Audience → Test users → Add users</em> and add every Gmail address you intend to connect (in Testing status, tokens must be reauthorized every 7 days).</li>
-<li>Or wait a few hours up to 24 hours for Google to reset rclone's shared client limit, or simply skip adding a Google account and use other clouds.</li>
+<li><strong>OneDrive:</strong> after signing in with Microsoft in your browser, the app completes setup automatically (if multiple drive types or SharePoint drives exist, a selection dialog prompts you to choose one).</li>
+<li><strong>Mail.ru Cloud:</strong> requires a Mail.ru <strong>external app password</strong> (create one in Mail.ru security settings; using your main password causes a 401 error).</li>
+<li><strong>Google Drive &amp; Google Photos (<code>403: rate_limit_exceeded</code>):</strong> if rclone's shared client is rate-limited by Google, you have three options:
+  <ul>
+  <li>Create your own <strong>Client ID</strong> and <strong>Client Secret</strong> in Google Cloud Console (at your own risk): <em>New Project</em> → <em>APIs &amp; Services → Library → Google Drive API → enable this API</em> → <em>OAuth consent screen → Get started → External → Create</em> → <em>Create OAuth client (Desktop app) → Download JSON</em> and import via <strong>Load from client_secret.json...</strong>. Keys are saved for future Google accounts.</li>
+  <li><strong>Required for Testing mode:</strong> open <em>Audience → Test users → Add users</em> and add every Gmail address you intend to connect (in Testing status, tokens must be reauthorized every 7 days).</li>
+  <li>Wait a few hours up to 24 hours for Google to reset rclone's shared limit, or skip adding Google accounts and use other clouds.</li>
+  </ul>
+</li>
+<li><strong>Encrypted drive (crypt):</strong> click <strong>Encrypted drive (crypt)...</strong> in <strong>Accounts management</strong> to create an encrypted volume inside any folder on an existing cloud (both file contents and names are encrypted locally).</li>
 </ul>
 
 <h2>Main window and menus</h2>
-<p>Top: cloud selector. Below: current path and object list (Name, Size, Type, Modified). Clicking a column header sorts the list (folders stay on top), and sort preferences are saved across restarts.</p>
-<p>The menu bar is organized into three menus:</p>
+<p>Top: cloud selector. Below: current path (with active Google Drive view tag) and object table (Name, Size, Type, Modified). Clicking column headers sorts items (folders remain on top), and sort preferences are saved.</p>
 <ul>
-<li><strong>File</strong> — accounts management, upload file/folder, create folder, search, empty trash, settings, minimize/restore tray, and exit.</li>
-<li><strong>View</strong> — <strong>Sort</strong> submenu (by name, size, type, date modified; ascending/descending), <strong>Drive quota</strong> submenu, refresh, and show transfer windows.</li>
+<li><strong>File</strong> — accounts management, upload file/folder, create folder, search, <strong>Sync with PC folder...</strong>, <strong>Find and remove duplicates...</strong>, empty trash, settings, minimize/restore tray, and exit.</li>
+<li><strong>View</strong> — <strong>Sort</strong> submenu, <strong>Drive quota</strong> submenu, <strong>Google Drive</strong> submenu (My Drive, Shared with me, Starred, Trash, Restore from trash, Workspace Shared Drives), refresh, and show transfer windows.</li>
 <li><strong>Help</strong> — help, check for program update, check for rclone update, and about.</li>
 </ul>
-<p>Enter opens folders and files, Backspace goes to the parent folder. Multi-selection and Drag &amp; Drop from Windows Explorer are supported.</p>
+<p>Enter opens folders/files; Backspace moves up. Multi-selection and Drag &amp; Drop from Windows Explorer are supported.</p>
 
 <h2>Default keys</h2>
-<p>Any shortcut can be customized in <strong>File → Settings → Hotkeys tab</strong>.</p>
+<p>Any shortcut can be customized in <strong>File → Settings → Hotkeys</strong>.</p>
 <ul>
-<li><strong>Enter</strong> — open folder or open file with the default Windows app.</li>
+<li><strong>Enter</strong> — open folder or download to temp folder and open file with default Windows app.</li>
 <li><strong>Backspace</strong> — go to parent folder.</li>
 <li><strong>F5</strong> — refresh current folder list.</li>
 <li><strong>F1</strong> — open this help.</li>
 <li><strong>F2</strong> — rename selected item.</li>
-<li><strong>Delete</strong> — delete selected files or folders.</li>
-<li><strong>Alt+Enter</strong> — item properties.</li>
-<li><strong>Ctrl+F</strong> — open search window.</li>
-<li><strong>Ctrl+C</strong> — copy selected files or folders to Windows clipboard.</li>
-<li><strong>Ctrl+X</strong> — cut selected items for moving inside the cloud.</li>
-<li><strong>Ctrl+V</strong> — paste cut items or upload files/folders from Windows clipboard.</li>
+<li><strong>Delete</strong> — delete selected items (moves to trash where supported).</li>
+<li><strong>Shift+Delete</strong> — delete selected items <strong>permanently</strong>, bypassing trash (supported on Yandex Disk, Google Drive, and MEGA).</li>
+<li><strong>Alt+Enter</strong> — item properties, including asynchronous file <strong>checksums</strong> (MD5, SHA1, etc.).</li>
+<li><strong>Ctrl+F</strong> — search across one or all clouds.</li>
+<li><strong>Ctrl+C / Ctrl+X / Ctrl+V</strong> — copy/move inside clouds or copy/upload via Windows clipboard.</li>
 <li><strong>Ctrl+D</strong> — download selected items.</li>
-<li><strong>Ctrl+L</strong> — copy public link, if supported by the cloud provider and rclone. The context menu also provides <strong>Expiring public link...</strong> and <strong>Remove public link</strong>.</li>
-<li><strong>Shift+Delete</strong> — delete selected items permanently (bypassing trash on Yandex Disk, Google Drive, and MEGA).</li>
+<li><strong>Ctrl+L</strong> — copy public link. Context menu also includes <strong>Expiring public link...</strong> (e.g., 1h, 1d, 7d) and <strong>Remove public link</strong>.</li>
 <li><strong>Ctrl+Shift+N</strong> — create folder.</li>
-<li><strong>Ctrl+Shift+1 / 2 / 3 / 4</strong> — sort by name / size / type / date modified (press again to toggle direction).</li>
-<li><strong>Ctrl+Shift+5</strong> — toggle sort order (ascending / descending).</li>
-<li><strong>Ctrl+1</strong> — announce total quota.</li>
-<li><strong>Ctrl+2</strong> — announce used space.</li>
-<li><strong>Ctrl+3</strong> — announce free space.</li>
-<li><strong>Ctrl+4</strong> — show transfer windows.</li>
-<li><strong>Ctrl+M</strong> — minimize to or restore from the system tray (works globally). When "Minimize to system tray" is enabled, Alt+F4 minimizes to the tray; use <strong>File → Exit</strong> or the tray icon menu to quit completely.</li>
+<li><strong>Ctrl+Shift+1 / 2 / 3 / 4 / 5</strong> — sort by name / size / type / date and toggle order.</li>
+<li><strong>Ctrl+1 / 2 / 3</strong> — announce total / used / free disk quota.</li>
+<li><strong>Ctrl+4</strong> — show active and hidden transfer windows.</li>
+<li><strong>Ctrl+M</strong> — minimize to or restore from system tray (global hotkey). When tray minimization is enabled, Alt+F4 minimizes to tray; quit completely via <strong>File → Exit</strong> or the tray icon menu.</li>
 </ul>
 
-<h2>Search</h2>
-<p>Open search with Ctrl+F. You can search across all clouds or a specific one, and stop a long search at any time with the <strong>Stop</strong> button. Enter, Ctrl+C, Ctrl+D, Ctrl+L, F2, Delete, Alt+Enter, and the context menu work in search results.</p>
+<h2>Sync with PC folder &amp; duplicates</h2>
+<p><strong>Sync (File → Sync with PC folder...)</strong> makes the destination folder mirror the source folder:</p>
+<ul>
+<li><strong>PC → Cloud:</strong> uploads new/changed files from the local folder and <strong>deletes</strong> extra files in the cloud folder that no longer exist on the PC.</li>
+<li><strong>Cloud → PC:</strong> downloads new/changed files from the cloud and <strong>deletes</strong> extra local files not present in the cloud folder.</li>
+</ul>
+<p>For one-way copying without deleting extra destination files, use Upload/Download (Ctrl+V, Ctrl+D, or File menu).</p>
+<p><strong>Find and remove duplicates (File → Find and remove duplicates...)</strong> scans the current folder or entire drive by filename (great for Google Drive) or content hash (<code>--by-hash</code>). Safe mode <em>List only</em> reports duplicates without modifying files.</p>
 
-<h2>Opening, copying, and uploading files</h2>
-<p>Files opened with Enter are downloaded to a temporary folder that is automatically cleaned up on exit. You can upload files and folders via the <strong>File</strong> menu, Ctrl+V from Windows Explorer, or Drag &amp; Drop.</p>
+<h2>Trash &amp; Google Drive views</h2>
+<ul>
+<li><strong>Yandex Disk, Mail.ru, and Google Drive:</strong> empty the trash via <strong>File</strong> or the empty-area context menu.</li>
+<li><strong>Google Drive (View → Google Drive):</strong> switch to <strong>Shared with me</strong>, <strong>Starred</strong>, or <strong>Google Drive Trash</strong> (restore items with <strong>Restore from trash</strong>), and list <strong>Google Workspace Shared Drives</strong>.</li>
+</ul>
 
-<h2>Transfer windows</h2>
-<p>Each upload, download, or copy opens an independent progress window that can be hidden and restored with Ctrl+4.</p>
-
-<h2>Trash, Google Drive views, duplicates, and encryption</h2>
-<p>For Yandex Disk, Mail.ru Cloud, and Google Drive, you can empty trash from the <strong>File</strong> menu or the empty-area context menu.</p>
-<p>For <strong>Google Drive</strong>, use <strong>View → Google Drive</strong> to switch between <strong>My Drive</strong>, <strong>Shared with me</strong>, <strong>Starred</strong>, and <strong>Google Drive Trash</strong>, restore trashed items, or list <strong>Google Workspace Shared Drives</strong>.</p>
-<p>In <strong>File</strong>, you will also find <strong>Sync with PC folder...</strong> and <strong>Find and remove duplicates...</strong> (by name or content hash). <strong>Properties</strong> (Alt+Enter) computes file checksums asynchronously, and <strong>Accounts management → Encrypted drive (crypt)...</strong> creates an encrypted drive over any cloud.</p>
-
-<h2>Mounting clouds as local drives (This PC)</h2>
-<p>You can mount any cloud as a local Windows drive (e.g., <strong>D:</strong>–<strong>Z:</strong>) from <strong>File → Accounts management → Mount as local drive</strong>. Mounted drives are remembered and automatically restored on the next launch, and file operations in Cloud Explorer automatically refresh the mounted drive cache.</p>
-<p>If the <strong>WinFsp</strong> driver is not installed yet, the app offers to download and install it. You can install, update, or uninstall WinFsp in <strong>File → Settings → WinFsp Driver (install / uninstall)...</strong>.</p>
-<p>While the app is running with mounted drives, Windows Explorer's context menu offers <strong>Cloud Explorer: Copy public link</strong>. When all drives are unmounted or the app exits, drives unmount and registry entries are automatically removed.</p>
+<h2>Mounting clouds as local drives or folders</h2>
+<p>In <strong>File → Accounts management → Mount as local drive</strong>, you can mount any cloud in two ways:</p>
+<ul>
+<li><strong>Local drive letter</strong> (e.g., <strong>D:</strong>–<strong>Z:</strong>) in "This PC".</li>
+<li><strong>Local Windows folder</strong> (e.g., <code>C:\Users\Name\Clouds\yandex</code>). The parent folder must exist and the mount point folder is created automatically while mounted (empty existing folders are prepared automatically; non-empty folders cannot be used).</li>
+<li><strong>Cloud subfolder:</strong> optionally specify a subfolder path inside the cloud (e.g., <code>Work/Docs</code>) to mount only that folder as the root.</li>
+</ul>
+<p>Mounted drives and folders are remembered and restored on startup. If <strong>WinFsp</strong> is not installed, the app offers to download and install it. Manage WinFsp in <strong>File → Settings → WinFsp Driver...</strong>.</p>
+<p>While running with mounted drives/folders, Windows Explorer's context menu offers <strong>Cloud Explorer: Copy public link</strong>; drives unmount and registry entries are removed cleanly when unmounting all or exiting.</p>
 
 <h2>Settings and updates</h2>
-<p>In <strong>File → Settings</strong> (<strong>General</strong> tab), you can choose Language, Theme, rclone update channel (<strong>Release</strong> or <strong>Beta</strong>), Start with Windows, Minimize to system tray, Automatic update check, debug logging, and manage <strong>WinFsp</strong>. Use <strong>Hotkeys</strong> to customize shortcuts, and <strong>Transfers &amp; Drives</strong> for bandwidth limit, concurrent streams, VFS cache mode/size, Yandex post-upload wait, and Google Docs export format.</p>
-<p>Under the <strong>Help</strong> menu, you will find <strong>Check for program update</strong>, <strong>Check for rclone update</strong>, and <strong>About...</strong>.</p>
+<p><strong>File → Settings</strong> has three tabs:</p>
+<ul>
+<li><strong>General:</strong> UI language, theme (System / Light / Dark), <strong>rclone update channel</strong> (Release or Beta with switching and downgrade), Windows autostart, minimize to tray, auto update checks, <strong>Enable debug logging (debug.log)</strong>, <strong>Open logs folder</strong>, and <strong>WinFsp</strong> management.</li>
+<li><strong>Hotkeys:</strong> customize or reset shortcuts.</li>
+<li><strong>Transfers &amp; Drives:</strong> bandwidth limit (<code>--bwlimit</code>), concurrent transfers (1–16), VFS cache mode (<code>full</code>, <code>writes</code>, <code>minimal</code>, <code>off</code>), max VFS cache size, Yandex post-upload wait (prevents 500 errors on large files), and Google Docs export format.</li>
+</ul>
 
 <h2>Troubleshooting</h2>
 <ul>
-<li>Check your internet connection.</li>
-<li>Check for application and rclone updates from the <strong>Help</strong> menu.</li>
+<li>Check <strong>error.log</strong> in the logs folder (<strong>File → Settings → Open logs folder</strong>) — startup crashes, auth failures, and mount errors are always logged there even when <code>debug.log</code> is disabled.</li>
+<li>For detailed diagnostics, enable <strong>Enable debug logging (debug.log)</strong> in Settings and reproduce the action.</li>
+<li>Check for application and rclone updates from <strong>Help</strong> (make sure rclone is on the Release channel if unsure).</li>
 <li>Use <strong>Reauthorize</strong> in <strong>File → Accounts management</strong>.</li>
-<li>Verify that <strong>rclone.exe</strong> is located inside the <strong>lib</strong> folder next to the application.</li>
-<li>If startup or mounting fails, check <strong>error.log</strong> in the logs folder (written automatically even when logging is disabled); for detailed logs, enable <strong>Enable debug logging (debug.log)</strong> and click <strong>Open logs folder</strong> in <strong>File → Settings</strong>.</li>
+<li>Verify <code>rclone.exe</code> is inside the <code>lib</code> folder next to the executable and WinFsp is installed for mounts.</li>
 </ul>
 </body></html>

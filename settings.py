@@ -17,7 +17,7 @@ import zipfile
 import wx
 from cryptography.fernet import Fernet
 
-APP_VERSION = "1.1.4"
+APP_VERSION = "1.1.5"
 GITHUB_REPO = "neyman1993/cloud_explorer"
 
 
@@ -918,7 +918,11 @@ def save_license_accepted(accepted=True):
 
 
 def get_saved_mounts():
-    """Возвращает сохранённые смонтированные диски {remote_name: drive_letter}."""
+    """
+    Возвращает сохранённые смонтированные точки:
+    {remote_name: {"target": "G" | "C:\\Path", "subpath": ""}}.
+    Поддерживает старый строковый формат {"rem": "G"}.
+    """
     cfg = _load_cfg()
     if not cfg.has_section(APP_SECTION):
         return {}
@@ -928,15 +932,37 @@ def get_saved_mounts():
     try:
         data = json.loads(raw)
         if isinstance(data, dict):
-            return {str(k): str(v).upper() for k, v in data.items() if k and v}
+            result = {}
+            for k, v in data.items():
+                key = str(k).strip().rstrip(":")
+                if not key or not v:
+                    continue
+                if isinstance(v, dict):
+                    tgt = str(v.get("target") or "").strip()
+                    sub = str(v.get("subpath") or "").strip().strip("/\\")
+                    if tgt:
+                        if len(tgt.rstrip(":")) == 1 and tgt.rstrip(":").isalpha():
+                            tgt = tgt.rstrip(":").upper()
+                        result[key] = {"target": tgt, "subpath": sub}
+                else:
+                    tgt = str(v).strip()
+                    if len(tgt.rstrip(":")) == 1 and tgt.rstrip(":").isalpha():
+                        tgt = tgt.rstrip(":").upper()
+                    result[key] = {"target": tgt, "subpath": ""}
+            return result
     except Exception:
         pass
     return {}
 
 
-def save_mount_entry(remote_name, drive_letter):
+def save_mount_entry(remote_name, target, subpath=""):
     mounts = get_saved_mounts()
-    mounts[remote_name.strip().rstrip(":")] = drive_letter.strip().rstrip(":").upper()
+    key = remote_name.strip().rstrip(":")
+    tgt = str(target).strip()
+    if len(tgt.rstrip(":")) == 1 and tgt.rstrip(":").isalpha():
+        tgt = tgt.rstrip(":").upper()
+    sub = str(subpath or "").strip().strip("/\\")
+    mounts[key] = {"target": tgt, "subpath": sub}
     cfg = _load_cfg()
     if not cfg.has_section(APP_SECTION):
         cfg.add_section(APP_SECTION)

@@ -1,20 +1,14 @@
 [lang:ru]
-• В комплект программы возвращён стабильный релиз rclone v1.76.1, а в Настройках добавлен выбор ветки обновлений rclone (Релизная / Бета) с возможностью переключения и отката между ветками.
-• Исправлена критическая ошибка при добавлении MEGA (UnboundLocalError в add_mega) и другие скрытые конфликты локальных переменных перевода, улучшена диагностика ошибки 401 при входе в Mail.ru (использован --obscure).
-• Google Диск: добавлено подменю «Вид → Google Диск» («Мой диск», «Доступные мне», «Избранные», «Корзина Google Диска»), восстановление файлов из корзины (untrash), просмотр общих дисков Google Workspace и настройка форматов экспорта Google Документов.
-• Добавлены удаление навсегда (Shift+Delete, мимо корзины для Яндекс.Диска, Google Диска и MEGA), синхронизация с папкой ПК (sync), поиск/очистка дубликатов (dedupe по имени или хешу), контрольные суммы в «Свойствах», отзыв публичной ссылки (--unlink) и ссылки со сроком действия (--expire).
-• В Настройки добавлена вкладка «Передача и диски» (ограничение скорости, число потоков, режим и размер кэша VFS при монтировании, пауза после загрузки на Яндекс.Диск для крупных файлов). В Управлении аккаунтами добавлено создание зашифрованного диска (crypt).
+• Исправлена авторизация OneDrive и других многошаговых OAuth-провайдеров через `--non-interactive --continue` (выбор типа аккаунта и диска OneDrive в доступном диалоге, запись ошибок OAuth в error.log, исправлена маршрутизация Koofr/SugarSync/Zoho и включён `--obscure`).
+• Поддержка монтирования облака в локальную папку Windows (как в Air Live Drive) и монтирования конкретной подпапки облака в качестве корня, с автозапоминанием, поддержкой контекстного меню Проводника и увеличенным таймаутом подключения (до 24 с).
+• Полностью обновлена встроенная справка (help_ru.html, help_en.html, help_tr.html): добавлены разделы про синхронизацию с папкой ПК, поиск дубликатов, режимы Google Диска, шифрование crypt, OneDrive/Mail.ru, монтирование в папку/подпапку и вкладку «Передача и диски».
 
 [lang:en]
-• Restored stable rclone v1.76.1 in the release bundle and added an rclone update channel selector (Release / Beta) in Settings with full switching and downgrade support.
-• Fixed a crash when adding MEGA (UnboundLocalError in add_mega) and similar hidden gettext shadowing bugs across the codebase, and improved Mail.ru 401 app-password error reporting (--obscure).
-• Google Drive: added View → Google Drive submenu (My Drive, Shared with me, Starred, Trash), restoring items from trash (untrash), listing Google Workspace Shared Drives, and configurable Google Docs export formats.
-• Added permanent deletion (Shift+Delete bypassing trash for Yandex Disk, Google Drive, and MEGA), PC folder sync, duplicate finder/cleaner (dedupe by name or hash), file checksums in Properties, public link removal (--unlink), and expiring public links (--expire).
-• Added a Transfers & Drives Settings tab (bandwidth limit, transfer concurrency, VFS cache mode/max size, Yandex post-upload wait) and encrypted drive (crypt) creation in Accounts management.
+• Fixed OneDrive and multi-step OAuth provider setup via `--non-interactive --continue` (accessible choice dialog when multiple OneDrive types/drives exist, full OAuth errors logged to error.log, proper Koofr/SugarSync/Zoho routing, and `--obscure`).
+• Added mounting clouds to a local Windows folder path (as in Air Live Drive) and mounting a specific cloud subfolder as root, with saved state restore, Windows Explorer link menu support, and extended mount timeout (24s).
+• Completely updated built-in Help (help_ru.html, help_en.html, help_tr.html) covering PC folder sync, duplicate finder, Google Drive views, crypt drives, OneDrive/Mail.ru notes, folder/subfolder mounts, and Transfers & Drives settings.
 
 [lang:tr]
-• Pakette kararlı rclone v1.76.1 sürümüne dönüldü ve Ayarlara sürüm geçişi ve geri alma destekli rclone güncelleme kanalı seçimi (Kararlı / Beta) eklendi.
-• MEGA eklerken oluşan çökme hatası (add_mega içindeki UnboundLocalError) ve benzer yerel değişken çakışmaları düzeltildi; Mail.ru 401 uygulama parolası hata mesajı ve --obscure desteği iyileştirildi.
-• Google Drive: Görünüm → Google Drive alt menüsü (Drive'ım, Benimle paylaşılanlar, Yıldızlı, Çöp Kutusu), çöp kutusundan geri yükleme (untrash), Google Workspace Ortak Drive listesi ve Google Dokümanlar dışa aktarma biçimi eklendi.
-• Kalıcı silme (Shift+Delete ile Yandex Disk, Google Drive ve MEGA için çöp kutusunu atlama), PC klasörü eşitleme (sync), yinelenen dosya bulma/temizleme (dedupe), Özellikler içinde sağlama toplamları, genel bağlantıyı kaldırma (--unlink) ve süreli bağlantı (--expire) eklendi.
-• Ayarlara Aktarım ve Sürücüler sekmesi (hız sınırı, aktarım sayısı, VFS önbellek modu/boyutu, Yandex yükleme sonrası bekleme) ve Hesap yönetiminde şifreli disk (crypt) oluşturma eklendi.
+• OneDrive ve çok adımlı OAuth sağlayıcıları `--non-interactive --continue` akışıyla düzeltildi (birden fazla OneDrive türü/sürücüsü varsa erişilebilir seçim penceresi, OAuth hatalarının error.log dosyasına kaydı, Koofr/SugarSync/Zoho yönlendirmesi ve `--obscure`).
+• Bulutları yerel bir Windows klasörüne bağlama (Air Live Drive benzeri) ve bulut içindeki belirli bir alt klasörü bağlama eklendi; durum hatırlama, Gezgin bağlantı menüsü desteği ve 24 sn bağlanma zaman aşımı sağlandı.
+• Dahili yardım dosyaları (help_ru.html, help_en.html, help_tr.html) PC eşitleme, yinelenenler, Google Drive görünümleri, crypt, OneDrive/Mail.ru notları, klasör/alt klasör bağlama ve Aktarım/Sürücü ayarlarıyla tamamen güncellendi.

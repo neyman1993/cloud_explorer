@@ -1494,3 +1494,48 @@ msgstr "Disabled"
 
 msgid "Формат экспорта Google Документов:"
 msgstr "Google Docs export format:"
+
+msgid "Локальная папка на диске"
+msgstr "Local folder on disk"
+
+msgid "Выберите родительскую папку для подключения"
+msgstr "Select parent folder for mount point"
+
+msgid "Буква локального диска (Этот компьютер)"
+msgstr "Local drive letter (This PC)"
+
+msgid "Буква диска:"
+msgstr "Drive letter:"
+
+msgid "Путь к папке монтирования (создаётся автоматически при подключении):"
+msgstr "Mount folder path (created automatically on mount):"
+
+msgid "Подключить"
+msgstr "Mount"
+
+msgid "Не указана буква диска или папка для монтирования."
+msgstr "No drive letter or mount folder specified."
+
+msgid "Куда подключить:"
+msgstr "Mount target:"
+
+msgid "Папка внутри облака (необязательно, пусто — весь диск):"
+msgstr "Subfolder inside cloud (optional, empty = whole drive):"
+
+msgid "Диск '{name}' сейчас подключён как {letter}.\n\nОтключить этот диск?"
+msgstr "Drive '{name}' is currently mounted as {letter}.\n\nUnmount this drive?"
+
+msgid "Теперь папка доступна в Проводнике Windows"
+msgstr "The folder is now available in Windows Explorer"
+
+msgid "Превышено число шагов настройки rclone."
+msgstr "Exceeded maximum rclone configuration steps."
+
+msgid "Выбор параметра"
+msgstr "Select option"
+
+msgid "Укажите вложенную папку (например C:\\Clouds\\MyDisk), а не корень диска."
+msgstr "Specify a subfolder path (e.g. C:\\Clouds\\MyDisk), not a drive root."
+
+msgid "Папка монтирования уже существует и не пуста. Выберите пустую или новую папку."
+msgstr "Mount folder already exists and is not empty. Choose an empty or new folder."

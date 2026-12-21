@@ -832,6 +832,105 @@ class CloudExplorerTrayIcon(wx.adv.TaskBarIcon):
         return menu
 
 
+class MountTargetDlg(wx.Dialog):
+    """Диалог подключения облака как буквы диска или локальной папки (включая подпапку облака)."""
+
+    def __init__(self, parent, remote_name, free_letters):
+        super().__init__(
+            parent,
+            title=f"{_('Подключить как диск')}: {remote_name}",
+            size=(520, 355),
+            style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
+        )
+        self.remote_name = remote_name
+        self.free_letters = list(free_letters)
+
+        v = wx.BoxSizer(wx.VERTICAL)
+
+        v.Add(wx.StaticText(self, label=_("Куда подключить:")), 0, wx.LEFT | wx.TOP, 10)
+        mode_choices = []
+        if self.free_letters:
+            mode_choices.append(_("Буква локального диска (Этот компьютер)"))
+        mode_choices.append(_("Локальная папка на диске"))
+        self.mode_combo = wx.ComboBox(self, choices=mode_choices, style=wx.CB_READONLY)
+        self.mode_combo.SetSelection(0)
+        v.Add(self.mode_combo, 0, wx.EXPAND | wx.ALL, 8)
+
+        self.lbl_letter = wx.StaticText(self, label=_("Буква диска:"))
+        v.Add(self.lbl_letter, 0, wx.LEFT | wx.RIGHT, 10)
+        self.letter_combo = wx.ComboBox(
+            self,
+            choices=[f"{ltr}:" for ltr in self.free_letters],
+            style=wx.CB_READONLY,
+        )
+        if self.free_letters:
+            self.letter_combo.SetSelection(0)
+        v.Add(self.letter_combo, 0, wx.EXPAND | wx.ALL, 8)
+
+        self.lbl_folder = wx.StaticText(self, label=_("Путь к папке монтирования (создаётся автоматически при подключении):"))
+        v.Add(self.lbl_folder, 0, wx.LEFT | wx.RIGHT, 10)
+        h_fld = wx.BoxSizer(wx.HORIZONTAL)
+        default_mount_dir = os.path.join(os.path.expanduser("~"), "Clouds", remote_name)
+        self.txt_folder = wx.TextCtrl(self, value=default_mount_dir)
+        self.btn_browse = wx.Button(self, label=_("Обзор..."))
+        h_fld.Add(self.txt_folder, 1, wx.RIGHT, 6)
+        h_fld.Add(self.btn_browse, 0)
+        v.Add(h_fld, 0, wx.EXPAND | wx.ALL, 8)
+
+        v.Add(wx.StaticText(self, label=_("Папка внутри облака (необязательно, пусто — весь диск):")), 0, wx.LEFT | wx.TOP, 6)
+        self.txt_subpath = wx.TextCtrl(self, value="")
+        v.Add(self.txt_subpath, 0, wx.EXPAND | wx.ALL, 8)
+
+        btns = self.CreateButtonSizer(wx.OK | wx.CANCEL)
+        v.Add(btns, 0, wx.ALIGN_CENTER | wx.ALL, 10)
+        self.SetSizer(v)
+
+        ok_btn = self.FindWindowById(wx.ID_OK)
+        cancel_btn = self.FindWindowById(wx.ID_CANCEL)
+        if ok_btn:
+            ok_btn.SetLabel(_("Подключить"))
+        if cancel_btn:
+            cancel_btn.SetLabel(_("Отмена"))
+
+        self.mode_combo.Bind(wx.EVT_COMBOBOX, lambda e: self._sync_mode())
+        self.btn_browse.Bind(wx.EVT_BUTTON, self._on_browse)
+        self._sync_mode()
+        apply_theme(self)
+
+    def _is_letter_mode(self):
+        return bool(self.free_letters) and self.mode_combo.GetSelection() == 0
+
+    def _sync_mode(self):
+        use_letter = self._is_letter_mode()
+        self.lbl_letter.Show(use_letter)
+        self.letter_combo.Show(use_letter)
+        self.lbl_folder.Show(not use_letter)
+        self.txt_folder.Show(not use_letter)
+        self.btn_browse.Show(not use_letter)
+        self.Layout()
+
+    def _on_browse(self, e):
+        d = wx.DirDialog(self, _("Выберите родительскую папку для подключения"))
+        if d.ShowModal() == wx.ID_OK:
+            chosen = d.GetPath()
+            if chosen:
+                try:
+                    if os.path.exists(chosen) and os.listdir(chosen):
+                        chosen = os.path.join(chosen, self.remote_name)
+                except Exception:
+                    chosen = os.path.join(chosen, self.remote_name)
+                self.txt_folder.SetValue(chosen)
+        d.Destroy()
+
+    def get_values(self):
+        if self._is_letter_mode():
+            target = self.letter_combo.GetStringSelection().rstrip(":")
+        else:
+            target = self.txt_folder.GetValue().strip()
+        subpath = self.txt_subpath.GetValue().strip().strip("/\\").replace("\\", "/")
+        return target, subpath
+
+
 class MainApp(wx.Frame):
     def __init__(self):
         decrypt_config()
@@ -2625,10 +2724,18 @@ class MainApp(wx.Frame):
             return
 
         def worker():
-            for rem, ltr in saved.items():
+            for rem, entry in saved.items():
                 if self.IsBeingDeleted():
                     return
-                ok, info = self.mount_manager.mount_remote(rem, ltr)
+                if isinstance(entry, dict):
+                    tgt = entry.get("target", "")
+                    sub = entry.get("subpath", "")
+                else:
+                    tgt = str(entry)
+                    sub = ""
+                if not tgt:
+                    continue
+                ok, info = self.mount_manager.mount_remote(rem, tgt, cloud_subpath=sub)
                 if ok:
                     wx.CallAfter(self.SetStatusText, f"{_('Диск подключён')}: {info}")
 
@@ -3100,13 +3207,14 @@ class MainApp(wx.Frame):
 
     def mount_or_unmount_remote(self, remote_name, parent_win=None, on_change=None):
         win = parent_win or self
-        mounted_letter = self.mount_manager.get_mount_letter(remote_name)
+        mounted_target = self.mount_manager.get_mount_letter(remote_name)
 
-        if mounted_letter:
+        if mounted_target:
+            target_desc = f"{mounted_target}:" if (len(mounted_target) == 1 and mounted_target.isalpha()) else mounted_target
             res = wx.MessageBox(
-                _("Диск '{name}' сейчас подключён как {letter}:.\n\nОтключить этот диск?").format(
+                _("Диск '{name}' сейчас подключён как {letter}.\n\nОтключить этот диск?").format(
                     name=remote_name,
-                    letter=mounted_letter,
+                    letter=target_desc,
                 ),
                 _("Отключение диска"),
                 wx.YES_NO | wx.ICON_QUESTION,
@@ -3115,7 +3223,7 @@ class MainApp(wx.Frame):
             if res == wx.YES:
                 self.mount_manager.unmount_remote(remote_name)
                 remove_mount_entry(remote_name)
-                msg = f"{_('Диск отключён')}: {remote_name} ({mounted_letter}:)"
+                msg = f"{_('Диск отключён')}: {remote_name} ({target_desc})"
                 self.SetStatusText(msg)
                 accessible_helper.speak(msg)
                 if callable(on_change):
@@ -3127,40 +3235,40 @@ class MainApp(wx.Frame):
             return
 
         free_letters = get_free_drive_letters()
-        if not free_letters:
-            wx.MessageBox(_("Нет свободных букв дисков в системе."), _("Ошибка"), wx.OK | wx.ICON_ERROR, parent=win)
-            return
-
-        choices = [f"{ltr}:" for ltr in free_letters]
-        dlg = wx.SingleChoiceDialog(
-            win,
-            f"{_('Выберите букву локального диска для')} '{remote_name}':",
-            _("Подключить как локальный диск"),
-            choices,
-        )
-        dlg.SetSelection(0)
+        dlg = MountTargetDlg(win, remote_name, free_letters)
         if dlg.ShowModal() != wx.ID_OK:
             dlg.Destroy()
             return
-        chosen = dlg.GetStringSelection().rstrip(":")
+        chosen, subpath = dlg.get_values()
         dlg.Destroy()
 
-        self.SetStatusText(f"{_('Подключение диска')} {remote_name} -> {chosen}:...")
-        accessible_helper.speak(f"{_('Подключение диска')} {chosen}:")
+        if not chosen:
+            wx.MessageBox(_("Не указана буква диска или папка для монтирования."), _("Ошибка"), wx.OK | wx.ICON_ERROR, parent=win)
+            return
+
+        is_ltr = len(chosen.rstrip(":")) == 1 and chosen.rstrip(":").isalpha()
+        chosen_disp = f"{chosen.rstrip(':').upper()}:" if is_ltr else chosen
+        self.SetStatusText(f"{_('Подключение диска')} {remote_name} -> {chosen_disp}...")
+        accessible_helper.speak(f"{_('Подключение диска')} {chosen_disp}")
 
         def worker():
-            ok, info = self.mount_manager.mount_remote(remote_name, chosen)
+            ok, info = self.mount_manager.mount_remote(remote_name, chosen, cloud_subpath=subpath)
 
             def done():
                 if ok:
-                    save_mount_entry(remote_name, chosen)
+                    save_mount_entry(remote_name, chosen, subpath=subpath)
                     msg = f"{_('Диск подключён')}: {info}"
                     self.SetStatusText(msg)
                     accessible_helper.speak(msg)
                     if callable(on_change):
                         on_change()
+                    ready_note = (
+                        _("Теперь диск доступен в «Этот компьютер».")
+                        if is_ltr
+                        else f"{_('Теперь папка доступна в Проводнике Windows')}: {chosen_disp}"
+                    )
                     wx.MessageBox(
-                        f"{msg}\n\n{_('Теперь диск доступен в «Этот компьютер».')}",
+                        f"{msg}\n\n{ready_note}",
                         _("Монтирование"),
                         wx.OK | wx.ICON_INFORMATION,
                         parent=win,

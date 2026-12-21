@@ -1494,3 +1494,48 @@ msgstr "Devre dışı"
 
 msgid "Формат экспорта Google Документов:"
 msgstr "Google Dokümanlar dışa aktarma biçimi:"
+
+msgid "Локальная папка на диске"
+msgstr "Diskte yerel klasör"
+
+msgid "Выберите родительскую папку для подключения"
+msgstr "Bağlama noktası için üst klasör seçin"
+
+msgid "Буква локального диска (Этот компьютер)"
+msgstr "Yerel sürücü harfi (Bu Bilgisayar)"
+
+msgid "Буква диска:"
+msgstr "Sürücü harfi:"
+
+msgid "Путь к папке монтирования (создаётся автоматически при подключении):"
+msgstr "Bağlanacak klasör yolu (bağlarken otomatik oluşturulur):"
+
+msgid "Подключить"
+msgstr "Bağla"
+
+msgid "Не указана буква диска или папка для монтирования."
+msgstr "Sürücü harfi veya bağlama klasörü belirtilmedi."
+
+msgid "Куда подключить:"
+msgstr "Bağlama hedefi:"
+
+msgid "Папка внутри облака (необязательно, пусто — весь диск):"
+msgstr "Bulut içindeki alt klasör (isteğe bağlı, boş = tüm sürücü):"
+
+msgid "Диск '{name}' сейчас подключён как {letter}.\n\nОтключить этот диск?"
+msgstr "'{name}' sürücüsü şu anda şu konumda bağlı: {letter}.\n\nBağlantısı kesilsin mi?"
+
+msgid "Теперь папка доступна в Проводнике Windows"
+msgstr "Klasör artık Windows Gezgini'nde kullanılabilir"
+
+msgid "Превышено число шагов настройки rclone."
+msgstr "rclone yapılandırma adım sınırı aşıldı."
+
+msgid "Выбор параметра"
+msgstr "Seçenek belirle"
+
+msgid "Укажите вложенную папку (например C:\\Clouds\\MyDisk), а не корень диска."
+msgstr "Sürücü kökü yerine bir alt klasör yolu belirtin (ör. C:\\Clouds\\MyDisk)."
+
+msgid "Папка монтирования уже существует и не пуста. Выберите пустую или новую папку."
+msgstr "Bağlama klasörü zaten var ve boş değil. Boş veya yeni bir klasör seçin."
