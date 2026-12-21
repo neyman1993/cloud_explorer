@@ -46,6 +46,9 @@ from settings import (
     get_transfer_settings,
     save_transfer_settings,
     get_global_transfer_flags,
+    get_custom_temp_dir,
+    save_custom_temp_dir,
+    get_effective_temp_dir,
     parse_hotkey_str,
     parse_win_hotkey,
     format_key_event,
@@ -1201,9 +1204,13 @@ class MainApp(wx.Frame):
 
     def cleanup_temp_dir(self):
         try:
-            temp_dir = os.path.join(tempfile.gettempdir(), "CloudExplorerClipboard")
-            if os.path.isdir(temp_dir):
-                shutil.rmtree(temp_dir, ignore_errors=True)
+            candidates = {
+                os.path.join(tempfile.gettempdir(), "CloudExplorerClipboard"),
+                os.path.join(get_effective_temp_dir(), "CloudExplorerClipboard"),
+            }
+            for temp_dir in candidates:
+                if os.path.isdir(temp_dir):
+                    shutil.rmtree(temp_dir, ignore_errors=True)
         except Exception:
             pass
 
@@ -1801,7 +1808,7 @@ class MainApp(wx.Frame):
             wx.TheClipboard.Close()
 
     def get_temp_cloud_dir(self):
-        root = os.path.join(tempfile.gettempdir(), "CloudExplorerClipboard")
+        root = os.path.join(get_effective_temp_dir(), "CloudExplorerClipboard")
         os.makedirs(root, exist_ok=True)
         return root
 
@@ -3023,17 +3030,36 @@ class MainApp(wx.Frame):
         old_lang = get_language_setting()
         old_theme = get_theme_setting()
         old_rclone_channel = get_rclone_channel()
+        old_temp_dir = get_custom_temp_dir()
 
         if d.ShowModal() == wx.ID_OK:
             new_lang = d.get_selected_value()
             new_theme = d.get_selected_theme()
             new_rclone_channel = d.get_rclone_channel()
+            new_temp_dir = d.get_temp_dir()
             set_autostart_enabled(d.get_autostart())
             save_minimize_to_tray(d.get_minimize_to_tray())
             save_auto_update_enabled(d.get_auto_update())
             save_logging_enabled(d.get_logging_enabled())
             save_rclone_channel(new_rclone_channel)
             save_transfer_settings(d.get_transfer_settings_values())
+            if new_temp_dir != old_temp_dir:
+                self.cleanup_temp_dir()
+                save_custom_temp_dir(new_temp_dir)
+                if new_temp_dir and get_effective_temp_dir() != os.path.abspath(new_temp_dir):
+                    wx.MessageBox(
+                        _("Не удалось использовать указанную временную папку (нет прав или путь недоступен). Будет использована системная папка."),
+                        _("Временная папка"),
+                        wx.OK | wx.ICON_WARNING,
+                        parent=self,
+                    )
+                elif self.mount_manager.get_mounted_map():
+                    wx.MessageBox(
+                        _("Папка временных файлов сохранена. Для применения нового пути кэша к уже подключённым дискам переподключите их."),
+                        _("Временная папка"),
+                        wx.OK | wx.ICON_INFORMATION,
+                        parent=self,
+                    )
             save_hotkeys(d.get_hotkeys_map())
             self.apply_hotkeys()
 

@@ -17,7 +17,7 @@ import zipfile
 import wx
 from cryptography.fernet import Fernet
 
-APP_VERSION = "1.1.6"
+APP_VERSION = "1.1.7"
 GITHUB_REPO = "neyman1993/cloud_explorer"
 
 
@@ -63,6 +63,7 @@ VFS_CACHE_MODE_KEY = "vfs_cache_mode"
 VFS_CACHE_MAX_SIZE_KEY = "vfs_cache_max_size"
 YANDEX_UPLOAD_WAIT_KEY = "yandex_upload_wait"
 DRIVE_EXPORT_FORMATS_KEY = "drive_export_formats"
+TEMP_DIR_KEY = "temp_dir"
 DOMAIN = "cloud_explorer"
 
 
@@ -585,7 +586,7 @@ def download_app_update(asset_url, asset_name, progress_cb=None, cancel_check=No
     """Скачивает и подготавливает обновление Cloud Explorer (.zip для портативной или Setup.exe для установленной)."""
     import shutil
 
-    dl_path = os.path.join(tempfile.gettempdir(), asset_name or "CloudExplorer_update.zip")
+    dl_path = os.path.join(get_effective_temp_dir(), asset_name or "CloudExplorer_update.zip")
     req = urllib.request.Request(asset_url, headers={"User-Agent": f"CloudExplorer/{APP_VERSION}"})
     try:
         with urllib.request.urlopen(req, timeout=180) as r, open(dl_path, "wb") as out:
@@ -618,7 +619,7 @@ def download_app_update(asset_url, asset_name, progress_cb=None, cancel_check=No
 
         tmp_root = os.path.join(APP_DIR, "_update_tmp")
         if not _is_dir_writable(APP_DIR):
-            tmp_root = os.path.join(tempfile.gettempdir(), f"ce_update_tmp_{pid}")
+            tmp_root = os.path.join(get_effective_temp_dir(), f"ce_update_tmp_{pid}")
         if os.path.isdir(tmp_root):
             shutil.rmtree(tmp_root, ignore_errors=True)
         extract_dir = os.path.join(tmp_root, "extracted")
@@ -1149,12 +1150,54 @@ def get_global_transfer_flags(remote_types=None):
     return flags
 
 
+def get_custom_temp_dir():
+    """Возвращает заданную пользователем папку для временных файлов (или пустую строку для системной)."""
+    cfg = _load_cfg()
+    if not cfg.has_section(APP_SECTION):
+        return ""
+    return cfg.get(APP_SECTION, TEMP_DIR_KEY, fallback="").strip()
+
+
+def save_custom_temp_dir(path):
+    """Сохраняет путь к папке временных файлов (пустая строка — использовать системную %TEMP%)."""
+    clean = (path or "").strip()
+    if clean:
+        clean = os.path.abspath(clean)
+    cfg = _load_cfg()
+    if not cfg.has_section(APP_SECTION):
+        cfg.add_section(APP_SECTION)
+    cfg.set(APP_SECTION, TEMP_DIR_KEY, clean)
+    _save_cfg(cfg)
+
+
+def get_effective_temp_dir():
+    """Возвращает рабочую папку для временных файлов: пользовательскую (если задана и доступна) или системную."""
+    custom = get_custom_temp_dir()
+    if custom:
+        try:
+            os.makedirs(custom, exist_ok=True)
+            if os.path.isdir(custom) and _is_dir_writable(custom):
+                return custom
+        except Exception:
+            pass
+    return tempfile.gettempdir()
+
+
 def get_mount_rclone_flags(remote_type=None):
     """Формирует флаги VFS-кэша, скорости и бэкенда для команды rclone mount."""
     st = get_transfer_settings()
     flags = ["--vfs-cache-mode", st["vfs_cache_mode"]]
-    if st["vfs_cache_mode"] != "off" and st["vfs_cache_max_size"] and st["vfs_cache_max_size"].lower() != "off":
-        flags.extend(["--vfs-cache-max-size", st["vfs_cache_max_size"]])
+    if st["vfs_cache_mode"] != "off":
+        custom_temp = get_custom_temp_dir()
+        if custom_temp:
+            vfs_dir = os.path.join(get_effective_temp_dir(), "rclone_vfs_cache")
+            try:
+                os.makedirs(vfs_dir, exist_ok=True)
+                flags.extend(["--cache-dir", vfs_dir])
+            except Exception:
+                pass
+        if st["vfs_cache_max_size"] and st["vfs_cache_max_size"].lower() != "off":
+            flags.extend(["--vfs-cache-max-size", st["vfs_cache_max_size"]])
     if st["bwlimit"]:
         flags.extend(["--bwlimit", st["bwlimit"]])
     rtype = (remote_type or "").strip().lower()
@@ -1742,7 +1785,7 @@ class HotkeyCaptureDlg(wx.Dialog):
 
 class LanguageSettingsDlg(wx.Dialog):
     def __init__(self, parent, winfsp_callback=None):
-        super().__init__(parent, title=_("Настройки"), size=(540, 560), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        super().__init__(parent, title=_("Настройки"), size=(560, 620), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
 
         self.values = ["system", "ru", "en", "tr"]
         self.theme_values = ["system", "light", "dark"]
@@ -1914,6 +1957,27 @@ class LanguageSettingsDlg(wx.Dialog):
         self.drive_fmt_combo.SetSelection(self.drive_fmt_values.index(cur_df))
         vx.Add(self.drive_fmt_combo, 0, wx.EXPAND | wx.ALL, 8)
 
+        vx.Add(
+            wx.StaticText(
+                p_xfer,
+                label=_("Папка для временных файлов и кэша дисков (пусто — системная):"),
+            ),
+            0,
+            wx.LEFT | wx.TOP,
+            6,
+        )
+        h_tmp = wx.BoxSizer(wx.HORIZONTAL)
+        self.txt_temp_dir = wx.TextCtrl(p_xfer, value=get_custom_temp_dir())
+        self.btn_temp_browse = wx.Button(p_xfer, label=_("Обзор..."))
+        self.btn_temp_reset = wx.Button(p_xfer, label=_("Системная"))
+        h_tmp.Add(self.txt_temp_dir, 1, wx.RIGHT, 6)
+        h_tmp.Add(self.btn_temp_browse, 0, wx.RIGHT, 6)
+        h_tmp.Add(self.btn_temp_reset, 0)
+        vx.Add(h_tmp, 0, wx.EXPAND | wx.ALL, 8)
+
+        self.btn_temp_browse.Bind(wx.EVT_BUTTON, self._on_browse_temp)
+        self.btn_temp_reset.Bind(wx.EVT_BUTTON, lambda e: self.txt_temp_dir.SetValue(""))
+
         p_xfer.SetSizer(vx)
         self.notebook.AddPage(p_xfer, _("Передача и диски"))
 
@@ -2032,6 +2096,18 @@ class LanguageSettingsDlg(wx.Dialog):
             os.startfile(d)
         except Exception as ex:
             wx.MessageBox(str(ex), _("Ошибка"), wx.OK | wx.ICON_ERROR, parent=self)
+
+    def _on_browse_temp(self, e):
+        d = wx.DirDialog(self, _("Выберите папку для временных файлов и кэша дисков"))
+        cur = self.txt_temp_dir.GetValue().strip()
+        if cur and os.path.isdir(cur):
+            d.SetPath(cur)
+        if d.ShowModal() == wx.ID_OK:
+            self.txt_temp_dir.SetValue(d.GetPath())
+        d.Destroy()
+
+    def get_temp_dir(self):
+        return self.txt_temp_dir.GetValue().strip()
 
     def get_hotkeys_map(self):
         return dict(self.hotkeys_map)

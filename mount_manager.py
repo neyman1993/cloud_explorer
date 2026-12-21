@@ -20,6 +20,7 @@ from settings import (
     CONF_PATH,
     RCLONE_EXE,
     apply_theme,
+    get_effective_temp_dir,
     get_mount_rclone_flags,
     get_remote_type,
     run_rclone_full,
@@ -570,7 +571,7 @@ class MountManager:
         si.wShowWindow = 0
 
         safe_log_tag = re.sub(r"[^A-Za-z0-9_-]+", "_", target_id)[:24]
-        mount_log = os.path.join(tempfile.gettempdir(), f"ce_mount_{safe_log_tag}.log")
+        mount_log = os.path.join(get_effective_temp_dir(), f"ce_mount_{safe_log_tag}.log")
         try:
             if os.path.exists(mount_log):
                 os.remove(mount_log)

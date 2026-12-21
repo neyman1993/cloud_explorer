@@ -1539,3 +1539,18 @@ msgstr "Sürücü kökü yerine bir alt klasör yolu belirtin (ör. C:\\Clouds\\
 
 msgid "Папка монтирования уже существует и не пуста. Выберите пустую или новую папку."
 msgstr "Bağlama klasörü zaten var ve boş değil. Boş veya yeni bir klasör seçin."
+
+msgid "Папка для временных файлов и кэша дисков (пусто — системная):"
+msgstr "Geçici dosyalar ve sürücü önbelleği klasörü (boş = sistem):"
+
+msgid "Выберите папку для временных файлов и кэша дисков"
+msgstr "Geçici dosyalar ve sürücü önbelleği için klasör seçin"
+
+msgid "Не удалось использовать указанную временную папку (нет прав или путь недоступен). Будет использована системная папка."
+msgstr "Belirtilen geçici klasör kullanılamıyor (izin yok veya yol erişilemez). Sistem geçici klasörü kullanılacak."
+
+msgid "Временная папка"
+msgstr "Geçici klasör"
+
+msgid "Папка временных файлов сохранена. Для применения нового пути кэша к уже подключённым дискам переподключите их."
+msgstr "Geçici klasör kaydedildi. Yeni önbellek yolunun uygulanması için bağlı sürücüleri yeniden bağlayın."

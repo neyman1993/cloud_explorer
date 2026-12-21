@@ -8,7 +8,7 @@ import tempfile
 import uuid
 import accessible_helper
 from logger import log, log_command
-from settings import apply_theme, _
+from settings import apply_theme, get_effective_temp_dir, _
 
 
 class MailruDlg(wx.Dialog):
@@ -80,7 +80,7 @@ class TransferProgressDlg(wx.Dialog):
         self.last_logged_permission_error = 0
 
         self.log_file = os.path.join(
-            tempfile.gettempdir(),
+            get_effective_temp_dir(),
             f"ce_transfer_{uuid.uuid4().hex}.log"
         )
         self.last_ui_update_time = 0.0

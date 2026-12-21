@@ -1539,3 +1539,18 @@ msgstr "Specify a subfolder path (e.g. C:\\Clouds\\MyDisk), not a drive root."
 
 msgid "Папка монтирования уже существует и не пуста. Выберите пустую или новую папку."
 msgstr "Mount folder already exists and is not empty. Choose an empty or new folder."
+
+msgid "Папка для временных файлов и кэша дисков (пусто — системная):"
+msgstr "Folder for temporary files and drive cache (empty = system):"
+
+msgid "Выберите папку для временных файлов и кэша дисков"
+msgstr "Select folder for temporary files and drive cache"
+
+msgid "Не удалось использовать указанную временную папку (нет прав или путь недоступен). Будет использована системная папка."
+msgstr "Cannot use the specified temporary folder (no permission or path unavailable). System temp folder will be used."
+
+msgid "Временная папка"
+msgstr "Temporary folder"
+
+msgid "Папка временных файлов сохранена. Для применения нового пути кэша к уже подключённым дискам переподключите их."
+msgstr "Temporary folder saved. Remount currently connected drives to apply the new cache path."
