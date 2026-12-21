@@ -212,6 +212,9 @@ class SelectProviderDlg(wx.Dialog):
         self.search_ctrl.Bind(wx.EVT_TEXT_ENTER, self.on_confirm)
         self.listbox.Bind(wx.EVT_LISTBOX_DCLICK, self.on_confirm)
         self.btn_ok.Bind(wx.EVT_BUTTON, self.on_confirm)
+        self.btn_ok.SetDefault()
+        self.SetAffirmativeId(wx.ID_OK)
+        self.SetEscapeId(wx.ID_CANCEL)
         self.Bind(wx.EVT_CHAR_HOOK, self.on_char_hook)
 
         self._populate()
@@ -249,16 +252,52 @@ class SelectProviderDlg(wx.Dialog):
         self.EndModal(wx.ID_OK)
 
     def on_char_hook(self, e):
-        if e.GetKeyCode() == wx.WXK_ESCAPE:
+        key = e.GetKeyCode()
+        if key == wx.WXK_ESCAPE:
             self.EndModal(wx.ID_CANCEL)
-        else:
-            e.Skip()
+            return
+        if (
+            key in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER)
+            and not e.ControlDown()
+            and not e.AltDown()
+            and not e.ShiftDown()
+        ):
+            if self.FindFocus() is self.btn_cancel:
+                self.EndModal(wx.ID_CANCEL)
+            else:
+                self.on_confirm(None)
+            return
+        e.Skip()
 
     def get_selected_provider(self):
         sel = self.listbox.GetSelection()
         if sel == wx.NOT_FOUND or sel >= len(self.filtered_providers):
             return None
         return self.filtered_providers[sel]
+
+
+def _bind_dialog_validator(dlg, validator):
+    """Проверяет поля диалога при нажатии ОК, не закрывая окно при ошибке."""
+    ok_btn = dlg.FindWindowById(wx.ID_OK)
+    if not ok_btn:
+        return
+    ok_btn.SetDefault()
+    dlg.SetAffirmativeId(wx.ID_OK)
+    dlg.SetEscapeId(wx.ID_CANCEL)
+
+    def _on_ok(e):
+        res = validator(dlg)
+        if res:
+            title, msg, focus_ctrl = res
+            wx.MessageBox(msg, title, wx.OK | wx.ICON_WARNING, parent=dlg)
+            if focus_ctrl:
+                wx.CallAfter(focus_ctrl.SetFocus)
+                if hasattr(focus_ctrl, "SelectAll"):
+                    wx.CallAfter(focus_ctrl.SelectAll)
+            return
+        e.Skip()
+
+    ok_btn.Bind(wx.EVT_BUTTON, _on_ok)
 
 
 class MegaDlg(wx.Dialog):
@@ -452,6 +491,16 @@ class OAuthNameDlg(wx.Dialog):
                     parent=self,
                 )
                 return
+        if callable(getattr(self, "_extra_validator", None)):
+            res = self._extra_validator(self)
+            if res:
+                title, msg, focus_ctrl = res
+                wx.MessageBox(msg, title, wx.OK | wx.ICON_WARNING, parent=self)
+                if focus_ctrl:
+                    wx.CallAfter(focus_ctrl.SetFocus)
+                    if hasattr(focus_ctrl, "SelectAll"):
+                        wx.CallAfter(focus_ctrl.SelectAll)
+                return
         e.Skip()
 
     def get_client_id(self):
@@ -594,8 +643,9 @@ class CryptSetupDlg(wx.Dialog):
         info = wx.StaticText(
             self,
             label=_(
+                "ВАЖНО: запомните или надёжно сохраните пароль и соль! "
                 "Файлы шифруются локально перед отправкой в облако. "
-                "Если забыть пароль или соль, расшифровать данные невозможно."
+                "Если забыть пароль или соль, расшифровать данные будет невозможно."
             ),
         )
         info.Wrap(480)
@@ -830,25 +880,27 @@ class DiskManager(wx.Dialog):
             return
 
         dlg = CryptSetupDlg(self, base_remotes)
-        while True:
-            if dlg.ShowModal() != wx.ID_OK:
-                dlg.Destroy()
-                return
-            vals = dlg.get_values()
+
+        def _validate_crypt(win):
+            vals = win.get_values()
             name = vals["name"]
-            if not validate_remote_name(name):
-                self.show_short_message(_("Ошибка"), _("Недопустимое имя диска."), wx.ICON_ERROR)
-                continue
+            ok, err = validate_remote_name(name)
+            if not ok:
+                return (_("Ошибка"), err, win.txt_name)
             if self.remote_name_exists(name):
-                self.show_short_message(_("Ошибка"), _("Диск с таким именем уже существует."), wx.ICON_WARNING)
-                continue
+                return (_("Ошибка"), _("Диск с таким именем уже существует."), win.txt_name)
             if not vals["password"]:
-                self.show_short_message(_("Ошибка"), _("Введите пароль шифрования."), wx.ICON_WARNING)
-                continue
+                return (_("Ошибка"), _("Введите пароль шифрования."), win.txt_pass)
             if vals["password"] != vals["password_confirm"]:
-                self.show_short_message(_("Ошибка"), _("Пароли не совпадают."), wx.ICON_WARNING)
-                continue
-            break
+                return (_("Ошибка"), _("Пароли не совпадают."), win.txt_pass_confirm)
+            return None
+
+        _bind_dialog_validator(dlg, _validate_crypt)
+        if dlg.ShowModal() != wx.ID_OK:
+            dlg.Destroy()
+            return
+        vals = dlg.get_values()
+        name = vals["name"]
         dlg.Destroy()
 
         base = vals["base"]
@@ -1084,6 +1136,29 @@ class DiskManager(wx.Dialog):
         backend_type = provider.get("Name", "")
         accessible_helper.speak(_("Оставьте имя диска пустым, чтобы подставились сервис и логин."))
 
+        def _validate_generic(win):
+            name, params, missing = win.get_values()
+            if name:
+                ok, err = validate_remote_name(name)
+                if not ok:
+                    return (_("Ошибка"), err, win.name_ctrl)
+            if name and self.remote_name_exists(name):
+                return (
+                    _("Ошибка"),
+                    _("Диск с таким именем уже есть.\nИзмените имя или нажмите Отмена."),
+                    win.name_ctrl,
+                )
+            if missing:
+                first_missing = next((c for opt_n, c, req in win.field_controls if req and not c.GetValue().strip()), win.name_ctrl)
+                return (
+                    _("Ошибка"),
+                    f"{_('Заполните обязательные поля')}: {', '.join(missing)}",
+                    first_missing,
+                )
+            return None
+
+        _bind_dialog_validator(d, _validate_generic)
+
         while True:
             if d.ShowModal() != wx.ID_OK:
                 d.Destroy()
@@ -1093,27 +1168,6 @@ class DiskManager(wx.Dialog):
             if not name:
                 login_hint = params.get("user") or params.get("username") or ""
                 name = build_auto_remote_name(backend_type, login_hint, self.get_existing_remote_names())
-            else:
-                ok, err = validate_remote_name(name)
-                if not ok:
-                    self.show_short_message(_("Ошибка"), err, wx.ICON_WARNING)
-                    continue
-
-            if self.remote_name_exists(name):
-                self.show_short_message(
-                    _("Ошибка"),
-                    _("Диск с таким именем уже есть.\nИзмените имя или нажмите Отмена."),
-                    wx.ICON_WARNING,
-                )
-                continue
-
-            if missing:
-                self.show_short_message(
-                    _("Ошибка"),
-                    f"{_('Заполните обязательные поля')}: {', '.join(missing)}",
-                    wx.ICON_WARNING,
-                )
-                continue
 
             cmd = ["config", "create", name, backend_type, "--obscure"]
             for k, v in params.items():
@@ -1122,10 +1176,11 @@ class DiskManager(wx.Dialog):
             ok_cfg, err_cfg = self._run_generic_config_flow(CONF_PATH, name, backend_type, cmd)
             if not ok_cfg:
                 logger.log_error(f"Generic provider setup failed ({backend_type}/{name}): {err_cfg}")
-                self.show_short_message(
-                    _("Ошибка"),
+                wx.MessageBox(
                     f"{_('Не удалось добавить диск')}:\n{err_cfg}",
-                    wx.ICON_ERROR,
+                    _("Ошибка"),
+                    wx.OK | wx.ICON_ERROR,
+                    parent=d,
                 )
                 continue
 
@@ -1141,192 +1196,172 @@ class DiskManager(wx.Dialog):
     def add_mailru(self, e):
         from dialogs import MailruDlg
 
-        d = MailruDlg(self)
-        ok_btn = d.FindWindowById(wx.ID_OK)
-        cancel_btn = d.FindWindowById(wx.ID_CANCEL)
-        if ok_btn:
-            ok_btn.SetLabel(_("ОК"))
-        if cancel_btn:
-            cancel_btn.SetLabel(_("Отмена"))
-
-        accessible_helper.speak(_("Оставьте имя диска пустым, чтобы подставились сервис и логин."))
-
-        while True:
-            result = d.ShowModal()
-            if result != wx.ID_OK:
-                d.Destroy()
-                return
-
-            name = d.n.GetValue().strip()
-            user = d.e.GetValue().strip()
-            password = d.p.GetValue()
-
+        def _validate_mailru(win):
+            name = win.n.GetValue().strip()
+            user = win.e.GetValue().strip()
+            password = win.p.GetValue()
             if not user or not password:
-                self.show_short_message(_("Mail.ru"), _("Заполните логин и пароль."), wx.ICON_WARNING)
-                continue
-
-            if not name:
-                name = build_auto_remote_name("mailru", user, self.get_existing_remote_names())
-            else:
+                return (_("Mail.ru"), _("Заполните логин и пароль."), win.e if not user else win.p)
+            if name:
                 ok, err = validate_remote_name(name)
                 if not ok:
-                    self.show_short_message(_("Mail.ru"), err, wx.ICON_WARNING)
-                    continue
+                    return (_("Mail.ru"), err, win.n)
+                if self.remote_name_exists(name):
+                    return (_("Ошибка"), _("Диск с таким именем уже есть.\nИзмените имя или нажмите Отмена."), win.n)
+            return None
 
-            if self.remote_name_exists(name):
-                self.show_short_message(
-                    _("Ошибка"),
-                    _("Диск с таким именем уже есть.\nИзмените имя или нажмите Отмена."),
-                    wx.ICON_WARNING
-                )
-                continue
+        d = MailruDlg(self, validator=_validate_mailru)
+        accessible_helper.speak(_("Оставьте имя диска пустым, чтобы подставились сервис и логин."))
 
-            try:
-                stdout, stderr, code = run_rclone_full([
-                    "config", "create",
-                    name,
-                    "mailru",
-                    "--obscure",
-                    "user", user,
-                    "pass", password
-                ])
-                if code != 0:
-                    err_raw = stderr or stdout or "rclone error"
-                    if "401" in err_raw or "authsrpcomplete" in err_raw.lower():
-                        raise RuntimeError(
-                            _("Неверный логин или пароль приложения Mail.ru (ошибка 401). Используйте пароль для внешнего приложения Mail.ru.")
-                        )
-                    raise RuntimeError(err_raw)
+        if d.ShowModal() != wx.ID_OK:
+            d.Destroy()
+            return
 
-                append_remote_to_order(name)
-                save_config_now()
-                accessible_helper.speak(f"{_('Диск добавлен')}: {name}")
-                self.refresh()
-                if self.GetParent():
-                    self.GetParent().refresh_remotes()
-                d.Destroy()
-                return
-            except Exception as ex:
-                logger.log_error(f"Mail.ru auth failed ({name}): {ex}")
-                self.show_short_message(_("Ошибка"), f"{_('Не удалось добавить Mail.ru')}:\n{ex}", wx.ICON_ERROR)
-                d.Destroy()
-                return
+        name = d.n.GetValue().strip()
+        user = d.e.GetValue().strip()
+        password = d.p.GetValue()
+        if not name:
+            name = build_auto_remote_name("mailru", user, self.get_existing_remote_names())
+
+        try:
+            stdout, stderr, code = run_rclone_full([
+                "config", "create",
+                name,
+                "mailru",
+                "--obscure",
+                "user", user,
+                "pass", password
+            ])
+            if code != 0:
+                err_raw = stderr or stdout or "rclone error"
+                if "401" in err_raw or "authsrpcomplete" in err_raw.lower():
+                    raise RuntimeError(
+                        _("Неверный логин или пароль приложения Mail.ru (ошибка 401). Используйте пароль для внешнего приложения Mail.ru.")
+                    )
+                raise RuntimeError(err_raw)
+
+            append_remote_to_order(name)
+            save_config_now()
+            accessible_helper.speak(f"{_('Диск добавлен')}: {name}")
+            self.refresh()
+            if self.GetParent():
+                self.GetParent().refresh_remotes()
+            d.Destroy()
+            return
+        except Exception as ex:
+            logger.log_error(f"Mail.ru auth failed ({name}): {ex}")
+            self.show_short_message(_("Ошибка"), f"{_('Не удалось добавить Mail.ru')}:\n{ex}", wx.ICON_ERROR)
+            d.Destroy()
+            return
 
     def add_mega(self, e):
         d = MegaDlg(self)
-        accessible_helper.speak(_("Оставьте имя диска пустым, чтобы подставились сервис и логин."))
 
-        while True:
-            result = d.ShowModal()
-            if result != wx.ID_OK:
-                d.Destroy()
-                return
-
-            name = d.name.GetValue().strip()
-            user = d.user.GetValue().strip()
-            password = d.password.GetValue()
-
+        def _validate_mega(win):
+            name = win.name.GetValue().strip()
+            user = win.user.GetValue().strip()
+            password = win.password.GetValue()
             if not user or not password:
-                self.show_short_message(_("Mega"), _("Заполните логин и пароль."), wx.ICON_WARNING)
-                continue
-
-            if not name:
-                name = build_auto_remote_name("mega", user, self.get_existing_remote_names())
-            else:
+                return (_("Mega"), _("Заполните логин и пароль."), win.user if not user else win.password)
+            if name:
                 ok, err = validate_remote_name(name)
                 if not ok:
-                    self.show_short_message(_("Mega"), err, wx.ICON_WARNING)
-                    continue
+                    return (_("Mega"), err, win.name)
+                if self.remote_name_exists(name):
+                    return (_("Ошибка"), _("Диск с таким именем уже есть.\nИзмените имя или нажмите Отмена."), win.name)
+            return None
 
-            if self.remote_name_exists(name):
-                self.show_short_message(
-                    _("Ошибка"),
-                    _("Диск с таким именем уже есть.\nИзмените имя или нажмите Отмена."),
-                    wx.ICON_WARNING
-                )
-                continue
+        _bind_dialog_validator(d, _validate_mega)
+        accessible_helper.speak(_("Оставьте имя диска пустым, чтобы подставились сервис и логин."))
 
+        if d.ShowModal() != wx.ID_OK:
+            d.Destroy()
+            return
+
+        name = d.name.GetValue().strip()
+        user = d.user.GetValue().strip()
+        password = d.password.GetValue()
+        if not name:
+            name = build_auto_remote_name("mega", user, self.get_existing_remote_names())
+
+        try:
+            logger.log(f"UI: Creating Mega remote: {name}")
+
+            stdout, stderr, code = run_rclone_full([
+                "config", "create",
+                name,
+                "mega",
+                "--obscure",
+                "user", user,
+                "pass", password
+            ])
+            if code != 0:
+                raise RuntimeError(stderr or stdout or "rclone error")
+
+            check_out, check_err, check_code = run_rclone_full(["lsd", f"{name}:", "--max-depth", "1"])
+            if check_code != 0:
+                raise RuntimeError(check_err or "validation failed")
+
+            append_remote_to_order(name)
+            save_config_now()
+            accessible_helper.speak(f"{_('Диск добавлен')}: {name}")
+            self.refresh()
+            if self.GetParent():
+                self.GetParent().refresh_remotes()
+
+            self.show_short_message(_("Mega"), _("Mega успешно добавлен."))
+            d.Destroy()
+            return
+
+        except Exception as ex:
             try:
-                logger.log(f"UI: Creating Mega remote: {name}")
+                run_rclone(["config", "delete", name])
+                remove_remote_from_order(name)
+            except Exception:
+                pass
 
-                stdout, stderr, code = run_rclone_full([
-                    "config", "create",
-                    name,
-                    "mega",
-                    "--obscure",
-                    "user", user,
-                    "pass", password
-                ])
-                if code != 0:
-                    raise RuntimeError(stderr or stdout or "rclone error")
-
-                check_out, check_err, check_code = run_rclone_full(["lsd", f"{name}:", "--max-depth", "1"])
-                if check_code != 0:
-                    raise RuntimeError(check_err or "validation failed")
-
-                append_remote_to_order(name)
-                save_config_now()
-                accessible_helper.speak(f"{_('Диск добавлен')}: {name}")
-                self.refresh()
-                if self.GetParent():
-                    self.GetParent().refresh_remotes()
-
-                self.show_short_message(_("Mega"), _("Mega успешно добавлен."))
-                d.Destroy()
-                return
-
-            except Exception as ex:
-                try:
-                    run_rclone(["config", "delete", name])
-                    remove_remote_from_order(name)
-                except Exception:
-                    pass
-
-                self.show_short_message(
-                    _("Mega"),
-                    _("Не удалось войти в Mega.\nПроверьте логин и пароль."),
-                    wx.ICON_ERROR
-                )
-                logger.log(f"UI: Mega auth failed: {ex}")
-                d.Destroy()
-                return
+            logger.log_error(f"Mega auth failed ({name}): {ex}")
+            self.show_short_message(
+                _("Mega"),
+                _("Не удалось войти в Mega.\nПроверьте логин и пароль."),
+                wx.ICON_ERROR
+            )
+            logger.log(f"UI: Mega auth failed: {ex}")
+            d.Destroy()
+            return
 
     def add_oauth(self, backend_type, backend_label):
         d = OAuthNameDlg(self, backend_label, backend_type=backend_type)
-        accessible_helper.speak(_("Оставьте имя диска пустым, чтобы подставились сервис и логин."))
 
-        while True:
-            result = d.ShowModal()
-            if result != wx.ID_OK:
-                d.Destroy()
-                return
-
-            user_name = d.name.GetValue().strip()
+        def _validate_oauth(win):
+            user_name = win.name.GetValue().strip() if win.name else ""
             if user_name:
                 ok, err = validate_remote_name(user_name)
                 if not ok:
-                    self.show_short_message(_("Добавить"), err, wx.ICON_WARNING)
-                    continue
-
+                    return (_("Добавить"), err, win.name)
                 if self.remote_name_exists(user_name):
-                    self.show_short_message(
-                        _("Ошибка"),
-                        _("Диск с таким именем уже есть.\nИзмените имя или нажмите Отмена."),
-                        wx.ICON_WARNING
-                    )
-                    continue
+                    return (_("Ошибка"), _("Диск с таким именем уже есть.\nИзмените имя или нажмите Отмена."), win.name)
+            return None
 
-            client_id = d.get_client_id()
-            client_secret = d.get_client_secret()
+        d._extra_validator = _validate_oauth
+        accessible_helper.speak(_("Оставьте имя диска пустым, чтобы подставились сервис и логин."))
+
+        if d.ShowModal() != wx.ID_OK:
             d.Destroy()
-            self.run_oauth_isolated(
-                user_name,
-                backend_type,
-                backend_label,
-                client_id=client_id,
-                client_secret=client_secret,
-            )
             return
+
+        user_name = d.name.GetValue().strip()
+        client_id = d.get_client_id()
+        client_secret = d.get_client_secret()
+        d.Destroy()
+        self.run_oauth_isolated(
+            user_name,
+            backend_type,
+            backend_label,
+            client_id=client_id,
+            client_secret=client_secret,
+        )
+        return
 
     def build_oauth_command(self, tmp_conf, tmp_section, backend_type, client_id="", client_secret=""):
         cmd = [RCLONE_EXE, "--config", tmp_conf, "config", "create", tmp_section, backend_type]

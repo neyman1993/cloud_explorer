@@ -12,8 +12,9 @@ from settings import apply_theme, get_effective_temp_dir, _
 
 
 class MailruDlg(wx.Dialog):
-    def __init__(self, parent):
+    def __init__(self, parent, validator=None):
         super().__init__(parent, title="Mail.ru", size=(420, 380), style=wx.DEFAULT_DIALOG_STYLE)
+        self._validator = validator
 
         v = wx.BoxSizer(wx.VERTICAL)
 
@@ -47,9 +48,26 @@ class MailruDlg(wx.Dialog):
         cancel_btn = self.FindWindowById(wx.ID_CANCEL)
         if ok_btn:
             ok_btn.SetLabel(_("ОК"))
+            ok_btn.SetDefault()
+            ok_btn.Bind(wx.EVT_BUTTON, self._on_ok)
         if cancel_btn:
             cancel_btn.SetLabel(_("Отмена"))
+        self.SetAffirmativeId(wx.ID_OK)
+        self.SetEscapeId(wx.ID_CANCEL)
         apply_theme(self)
+
+    def _on_ok(self, e):
+        if callable(self._validator):
+            err = self._validator(self)
+            if err:
+                title, msg, focus_ctrl = err
+                wx.MessageBox(msg, title, wx.OK | wx.ICON_WARNING, parent=self)
+                if focus_ctrl:
+                    wx.CallAfter(focus_ctrl.SetFocus)
+                    if hasattr(focus_ctrl, "SelectAll"):
+                        wx.CallAfter(focus_ctrl.SelectAll)
+                return
+        e.Skip()
 
 
 class InputDlg(wx.TextEntryDialog):

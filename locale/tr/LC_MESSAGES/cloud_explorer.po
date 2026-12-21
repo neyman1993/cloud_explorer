@@ -1554,3 +1554,6 @@ msgstr "Geçici klasör"
 
 msgid "Папка временных файлов сохранена. Для применения нового пути кэша к уже подключённым дискам переподключите их."
 msgstr "Geçici klasör kaydedildi. Yeni önbellek yolunun uygulanması için bağlı sürücüleri yeniden bağlayın."
+
+msgid "ВАЖНО: запомните или надёжно сохраните пароль и соль! Файлы шифруются локально перед отправкой в облако. Если забыть пароль или соль, расшифровать данные будет невозможно."
+msgstr "ÖNEMLİ: parolanızı ve salt değerini mutlaka unutmayın veya güvenli bir yerde saklayın! Dosyalar buluta yüklenmeden önce yerel olarak şifrelenir. Parolayı veya salt değerini unutursanız verilerinizin şifresini çözemezsiniz."

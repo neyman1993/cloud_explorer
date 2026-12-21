@@ -1554,3 +1554,6 @@ msgstr "Temporary folder"
 
 msgid "Папка временных файлов сохранена. Для применения нового пути кэша к уже подключённым дискам переподключите их."
 msgstr "Temporary folder saved. Remount currently connected drives to apply the new cache path."
+
+msgid "ВАЖНО: запомните или надёжно сохраните пароль и соль! Файлы шифруются локально перед отправкой в облако. Если забыть пароль или соль, расшифровать данные будет невозможно."
+msgstr "IMPORTANT: remember or safely back up your password and salt! Files are encrypted locally before upload. If you forget the password or salt, your data cannot be decrypted."
