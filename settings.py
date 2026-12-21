@@ -17,7 +17,7 @@ import zipfile
 import wx
 from cryptography.fernet import Fernet
 
-APP_VERSION = "1.1.5"
+APP_VERSION = "1.1.6"
 GITHUB_REPO = "neyman1993/cloud_explorer"
 
 
@@ -1928,10 +1928,37 @@ class LanguageSettingsDlg(wx.Dialog):
         cancel_btn = self.FindWindowById(wx.ID_CANCEL)
         if ok_btn:
             ok_btn.SetLabel(_("ОК"))
+            ok_btn.SetDefault()
         if cancel_btn:
             cancel_btn.SetLabel(_("Отмена"))
 
+        self.SetAffirmativeId(wx.ID_OK)
+        self.SetEscapeId(wx.ID_CANCEL)
+        self.Bind(wx.EVT_CHAR_HOOK, self.on_char_hook)
         apply_theme(self)
+
+    def on_char_hook(self, e):
+        """Позволяет сохранять Настройки нажатием Enter из любого поля (кроме кнопок и списка клавиш)."""
+        key = e.GetKeyCode()
+        if key == wx.WXK_ESCAPE:
+            self.EndModal(wx.ID_CANCEL)
+            return
+        if (
+            key in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER)
+            and not e.ControlDown()
+            and not e.AltDown()
+            and not e.ShiftDown()
+        ):
+            focused = self.FindFocus()
+            if focused is self.hk_list:
+                e.Skip()
+                return
+            if isinstance(focused, wx.Button) and focused.GetId() != wx.ID_OK:
+                e.Skip()
+                return
+            self.EndModal(wx.ID_OK)
+            return
+        e.Skip()
 
     def _populate_hotkeys(self):
         self.hk_list.DeleteAllItems()
