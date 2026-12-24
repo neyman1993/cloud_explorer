@@ -301,22 +301,32 @@ def _bind_dialog_validator(dlg, validator):
 
 
 class MegaDlg(wx.Dialog):
-    def __init__(self, parent):
-        super().__init__(parent, title=_("Добавить Mega"), size=(430, 280))
+    def __init__(self, parent, allow_name_edit=True, initial_name="", initial_user=""):
+        title = _("Добавить Mega") if allow_name_edit else f"{_('Переавторизовать')}: {initial_name}"
+        size = (450, 355) if allow_name_edit else (450, 295)
+        super().__init__(parent, title=title, size=size)
+        self.allow_name_edit = allow_name_edit
 
         v = wx.BoxSizer(wx.VERTICAL)
 
-        v.Add(wx.StaticText(self, label=_("Имя диска (оставьте пустым — подставится сервис и логин):")), 0, wx.LEFT | wx.RIGHT | wx.TOP, 10)
-        self.name = wx.TextCtrl(self, value="")
-        v.Add(self.name, 0, wx.EXPAND | wx.ALL, 5)
+        if allow_name_edit:
+            v.Add(wx.StaticText(self, label=_("Имя диска (оставьте пустым — подставится сервис и логин):")), 0, wx.LEFT | wx.RIGHT | wx.TOP, 10)
+            self.name = wx.TextCtrl(self, value=initial_name)
+            v.Add(self.name, 0, wx.EXPAND | wx.ALL, 5)
+        else:
+            self.name = None
 
-        v.Add(wx.StaticText(self, label=_("Логин (email):")), 0, wx.LEFT, 10)
-        self.user = wx.TextCtrl(self)
+        v.Add(wx.StaticText(self, label=_("Логин (email):")), 0, wx.LEFT | wx.TOP, 10)
+        self.user = wx.TextCtrl(self, value=initial_user)
         v.Add(self.user, 0, wx.EXPAND | wx.ALL, 5)
 
         v.Add(wx.StaticText(self, label=_("Пароль:")), 0, wx.LEFT, 10)
         self.password = wx.TextCtrl(self, style=wx.TE_PASSWORD)
         v.Add(self.password, 0, wx.EXPAND | wx.ALL, 5)
+
+        v.Add(wx.StaticText(self, label=_("Код 2FA (необязательно, если включена двухфакторная аутентификация):")), 0, wx.LEFT | wx.RIGHT, 10)
+        self.twofa = wx.TextCtrl(self, value="")
+        v.Add(self.twofa, 0, wx.EXPAND | wx.ALL, 5)
 
         btns = self.CreateButtonSizer(wx.OK | wx.CANCEL)
         v.Add(btns, 0, wx.ALIGN_CENTER | wx.ALL, 10)
@@ -1068,7 +1078,46 @@ class DiskManager(wx.Dialog):
             )
             return
 
-        accessible_helper.speak(_("Открыт браузер для авторизации..."))
+        if rtype == "mega":
+            cfg = configparser.ConfigParser()
+            cfg.optionxform = str
+            existing_user = ""
+            try:
+                cfg.read(CONF_PATH, encoding="utf-8")
+                if cfg.has_section(remote_name):
+                    existing_user = cfg.get(remote_name, "user", fallback="").strip()
+            except Exception:
+                pass
+            d = MegaDlg(
+                self,
+                allow_name_edit=False,
+                initial_name=remote_name,
+                initial_user=existing_user,
+            )
+
+            def _validate_mega_reconnect(win):
+                user = win.user.GetValue().strip()
+                password = win.password.GetValue()
+                if not user or not password:
+                    return (_("Mega"), _("Заполните логин и пароль."), win.user if not user else win.password)
+                return None
+
+            _bind_dialog_validator(d, _validate_mega_reconnect)
+            if d.ShowModal() != wx.ID_OK:
+                d.Destroy()
+                return
+            user = d.user.GetValue().strip()
+            password = d.password.GetValue()
+            twofa = d.twofa.GetValue().strip()
+            d.Destroy()
+            ok, err_msg = self._connect_mega_remote(remote_name, user, password, twofa=twofa, overwrite=True)
+            if ok:
+                self.show_short_message(_("Готово"), f"{_('Авторизация обновлена')}: {remote_name}")
+            elif err_msg:
+                self.show_short_message(_("Mega"), err_msg, wx.ICON_ERROR)
+            return
+
+        accessible_helper.speak(_("Обновление авторизации..."))
 
         def worker():
             si = subprocess.STARTUPINFO()
@@ -1176,8 +1225,14 @@ class DiskManager(wx.Dialog):
             ok_cfg, err_cfg = self._run_generic_config_flow(CONF_PATH, name, backend_type, cmd)
             if not ok_cfg:
                 logger.log_error(f"Generic provider setup failed ({backend_type}/{name}): {err_cfg}")
+                err_display = err_cfg
+                if backend_type == "iclouddrive" and 'unknown state "authenticate"' in err_cfg.lower():
+                    err_display = _(
+                        "rclone не поддерживает вход в iCloud Drive через автоматический мастер (ошибка state \"authenticate\").\n"
+                        "Для работы iCloud в rclone требуется предварительная интерактивная настройка через консоль `rclone config` (с включённой опцией доступа к данным iCloud в веб-браузере)."
+                    )
                 wx.MessageBox(
-                    f"{_('Не удалось добавить диск')}:\n{err_cfg}",
+                    f"{_('Не удалось добавить диск')}:\n{err_display}",
                     _("Ошибка"),
                     wx.OK | wx.ICON_ERROR,
                     parent=d,
@@ -1254,6 +1309,130 @@ class DiskManager(wx.Dialog):
             d.Destroy()
             return
 
+    def _prompt_mega_2fa(self, invalid_last=False):
+        prompt = _(
+            "На аккаунте Mega включена двухфакторная аутентификация (2FA).\n"
+            "Введите актуальный одноразовый код из приложения-аутентификатора.\n\n"
+            "Примечание: перед первым входом через программу нужно хотя бы раз войти в аккаунт Mega через браузер."
+        )
+        if invalid_last:
+            prompt = f"{_('Код 2FA не подошёл или устарел. Введите новый код:')}\n\n{prompt}"
+        dlg = wx.TextEntryDialog(self, prompt, _("Mega: двухфакторная аутентификация"), "")
+        apply_theme(dlg)
+        try:
+            if dlg.ShowModal() != wx.ID_OK:
+                return None
+            return dlg.GetValue().strip()
+        finally:
+            dlg.Destroy()
+
+    def _cleanup_mega_one_time_2fa(self, name):
+        try:
+            cfg = configparser.ConfigParser()
+            cfg.optionxform = str
+            cfg.read(CONF_PATH, encoding="utf-8")
+            if cfg.has_section(name) and cfg.has_option(name, "session_id") and cfg.has_option(name, "2fa"):
+                cfg.remove_option(name, "2fa")
+                with open(CONF_PATH, "w", encoding="utf-8") as f:
+                    cfg.write(f)
+        except Exception:
+            pass
+
+    def _connect_mega_remote(self, name, user, password, twofa="", overwrite=False):
+        backup_section = None
+        if overwrite:
+            try:
+                cfg = configparser.ConfigParser()
+                cfg.optionxform = str
+                cfg.read(CONF_PATH, encoding="utf-8")
+                if cfg.has_section(name):
+                    backup_section = list(cfg.items(name))
+            except Exception:
+                backup_section = None
+
+        def _restore_or_cleanup():
+            try:
+                if overwrite and backup_section is not None:
+                    cfg = configparser.ConfigParser()
+                    cfg.optionxform = str
+                    cfg.read(CONF_PATH, encoding="utf-8")
+                    if cfg.has_section(name):
+                        cfg.remove_section(name)
+                    cfg.add_section(name)
+                    for k, v in backup_section:
+                        cfg.set(name, k, v)
+                    with open(CONF_PATH, "w", encoding="utf-8") as f:
+                        cfg.write(f)
+                    save_config_now()
+                elif not overwrite:
+                    run_rclone(["config", "delete", name])
+                    remove_remote_from_order(name)
+            except Exception:
+                pass
+
+        try:
+            logger.log(f"UI: Creating Mega remote: {name}")
+            create_cmd = [
+                "config", "create",
+                name,
+                "mega",
+                "--obscure",
+                "user", user,
+                "pass", password,
+            ]
+            if twofa:
+                create_cmd += ["2fa", twofa]
+
+            stdout, stderr, code = run_rclone_full(create_cmd)
+            if code != 0:
+                raise RuntimeError(stderr or stdout or "rclone error")
+
+            check_out, check_err, check_code = run_rclone_full(["lsd", f"{name}:", "--max-depth", "1"])
+            invalid_2fa = False
+            while check_code != 0:
+                err_txt = (check_err or check_out or "").strip()
+                err_low = err_txt.lower()
+                is_mfa_err = (
+                    "multi-factor authentication" in err_low
+                    or "2fa" in err_low
+                    or "two-factor" in err_low
+                    or "totp" in err_low
+                )
+                if not is_mfa_err:
+                    raise RuntimeError(err_txt or "validation failed")
+
+                new_code = self._prompt_mega_2fa(invalid_last=invalid_2fa or bool(twofa))
+                if new_code is None:
+                    _restore_or_cleanup()
+                    return False, ""
+                if not new_code:
+                    invalid_2fa = True
+                    continue
+
+                twofa = new_code
+                u_out, u_err, u_code = run_rclone_full(["config", "update", name, "2fa", twofa])
+                if u_code != 0:
+                    raise RuntimeError(u_err or u_out or "config update failed")
+                check_out, check_err, check_code = run_rclone_full(["lsd", f"{name}:", "--max-depth", "1"])
+                invalid_2fa = True
+
+            self._cleanup_mega_one_time_2fa(name)
+            if not overwrite:
+                append_remote_to_order(name)
+            save_config_now()
+            return True, ""
+        except Exception as ex:
+            _restore_or_cleanup()
+            logger.log_error(f"Mega auth failed ({name}): {ex}")
+            logger.log(f"UI: Mega auth failed: {ex}")
+            ex_low = str(ex).lower()
+            if "multi-factor authentication" in ex_low:
+                return False, _(
+                    "Аккаунт Mega требует двухфакторную аутентификацию (2FA).\n"
+                    "Введите актуальный одноразовый код 2FA (предварительно хотя бы раз войдите в Mega через браузер)."
+                )
+            return False, _("Не удалось войти в Mega.\nПроверьте логин, пароль и код 2FA.")
+
     def add_mega(self, e):
         d = MegaDlg(self)
 
@@ -1281,54 +1460,20 @@ class DiskManager(wx.Dialog):
         name = d.name.GetValue().strip()
         user = d.user.GetValue().strip()
         password = d.password.GetValue()
+        twofa = d.twofa.GetValue().strip()
+        d.Destroy()
         if not name:
             name = build_auto_remote_name("mega", user, self.get_existing_remote_names())
 
-        try:
-            logger.log(f"UI: Creating Mega remote: {name}")
-
-            stdout, stderr, code = run_rclone_full([
-                "config", "create",
-                name,
-                "mega",
-                "--obscure",
-                "user", user,
-                "pass", password
-            ])
-            if code != 0:
-                raise RuntimeError(stderr or stdout or "rclone error")
-
-            check_out, check_err, check_code = run_rclone_full(["lsd", f"{name}:", "--max-depth", "1"])
-            if check_code != 0:
-                raise RuntimeError(check_err or "validation failed")
-
-            append_remote_to_order(name)
-            save_config_now()
+        ok, err_msg = self._connect_mega_remote(name, user, password, twofa=twofa, overwrite=False)
+        if ok:
             accessible_helper.speak(f"{_('Диск добавлен')}: {name}")
             self.refresh()
             if self.GetParent():
                 self.GetParent().refresh_remotes()
-
             self.show_short_message(_("Mega"), _("Mega успешно добавлен."))
-            d.Destroy()
-            return
-
-        except Exception as ex:
-            try:
-                run_rclone(["config", "delete", name])
-                remove_remote_from_order(name)
-            except Exception:
-                pass
-
-            logger.log_error(f"Mega auth failed ({name}): {ex}")
-            self.show_short_message(
-                _("Mega"),
-                _("Не удалось войти в Mega.\nПроверьте логин и пароль."),
-                wx.ICON_ERROR
-            )
-            logger.log(f"UI: Mega auth failed: {ex}")
-            d.Destroy()
-            return
+        elif err_msg:
+            self.show_short_message(_("Mega"), err_msg, wx.ICON_ERROR)
 
     def add_oauth(self, backend_type, backend_label):
         d = OAuthNameDlg(self, backend_label, backend_type=backend_type)
@@ -1383,21 +1528,36 @@ class DiskManager(wx.Dialog):
     def _choose_config_option_sync(self, opt, backend_label, parent_win=None):
         """
         Выбирает ответ для шага rclone `--non-interactive`.
-        Если у выбора несколько вариантов (например, тип или диск OneDrive),
-        показывает доступный список пользователю из UI-потока.
+        Поддерживает выбор из списка (например, OneDrive) и ввод кода 2FA / пароля,
+        безопасно работая как из фонового потока, так и из главного UI-потока.
         """
         opt_name = (opt.get("Name") or "").strip()
         examples = opt.get("Examples") or []
         default_val = opt.get("Default")
+        help_txt = (opt.get("Help") or opt_name).strip()
 
         if opt_name in ("config_shared_client_id", "config_is_local", "config_refresh_token"):
             return "true"
 
-        if isinstance(examples, list) and len(examples) > 1 and opt_name in (
-            "config_type",
-            "config_driveid",
-            "config_team_drive",
-        ):
+        def _run_ui_ask(ask_fn, fallback_val):
+            holder = {"val": fallback_val}
+            win = parent_win or self
+            if wx.IsMainThread():
+                ask_fn(win, holder)
+                return holder["val"]
+            ev = threading.Event()
+
+            def _wrapped():
+                try:
+                    ask_fn(win, holder)
+                finally:
+                    ev.set()
+
+            wx.CallAfter(_wrapped)
+            ev.wait(timeout=300)
+            return holder["val"]
+
+        if isinstance(examples, list) and len(examples) > 1:
             labels = []
             values = []
             default_idx = 0
@@ -1410,30 +1570,23 @@ class DiskManager(wx.Dialog):
                 if default_val is not None and val == str(default_val):
                     default_idx = idx
 
-            holder = {"val": values[default_idx] if values else ""}
-            ev = threading.Event()
-            win = parent_win or self
             title = f"{backend_label}: {_('Выбор параметра')}"
-            prompt = (opt.get("Help") or opt_name).strip().splitlines()[0]
+            prompt = help_txt.splitlines()[0]
 
-            def ask():
-                try:
-                    if win and not win.IsBeingDeleted():
-                        dlg = wx.SingleChoiceDialog(win, prompt, title, labels)
-                        dlg.SetSelection(default_idx)
-                        if dlg.ShowModal() == wx.ID_OK:
-                            sel = dlg.GetSelection()
-                            if 0 <= sel < len(values):
-                                holder["val"] = values[sel]
-                        else:
-                            holder["val"] = None
-                        dlg.Destroy()
-                finally:
-                    ev.set()
+            def ask_choice(win, holder):
+                if win and not win.IsBeingDeleted():
+                    dlg = wx.SingleChoiceDialog(win, prompt, title, labels)
+                    apply_theme(dlg)
+                    dlg.SetSelection(default_idx)
+                    if dlg.ShowModal() == wx.ID_OK:
+                        sel = dlg.GetSelection()
+                        if 0 <= sel < len(values):
+                            holder["val"] = values[sel]
+                    else:
+                        holder["val"] = None
+                    dlg.Destroy()
 
-            wx.CallAfter(ask)
-            ev.wait(timeout=300)
-            return holder["val"]
+            return _run_ui_ask(ask_choice, values[default_idx] if values else "")
 
         if isinstance(examples, list) and len(examples) == 1:
             val = examples[0].get("Value")
@@ -1441,6 +1594,35 @@ class DiskManager(wx.Dialog):
 
         if isinstance(default_val, bool):
             return "true" if default_val else "false"
+
+        opt_low = opt_name.lower()
+        help_low = help_txt.lower()
+        needs_prompt = (
+            bool(opt.get("IsPassword"))
+            or any(k in opt_low or k in help_low for k in ("2fa", "two-factor", "two factor", "otp", "totp", "code", "token", "pin"))
+            or (default_val is None or str(default_val) == "")
+        )
+        if needs_prompt and opt_name and not opt_name.startswith("config_confirm"):
+            title = f"{backend_label}: {_('Ввод параметра')}"
+            prompt = help_txt.splitlines()[0] if help_txt else opt_name
+            init_val = "" if default_val is None else str(default_val)
+            is_pwd = bool(opt.get("IsPassword"))
+
+            def ask_text(win, holder):
+                if win and not win.IsBeingDeleted():
+                    if is_pwd:
+                        dlg = wx.PasswordEntryDialog(win, prompt, title, init_val)
+                    else:
+                        dlg = wx.TextEntryDialog(win, prompt, title, init_val)
+                    apply_theme(dlg)
+                    if dlg.ShowModal() == wx.ID_OK:
+                        holder["val"] = dlg.GetValue().strip()
+                    else:
+                        holder["val"] = None
+                    dlg.Destroy()
+
+            return _run_ui_ask(ask_text, init_val)
+
         if default_val is not None:
             return str(default_val)
         return ""

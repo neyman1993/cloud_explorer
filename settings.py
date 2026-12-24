@@ -17,7 +17,7 @@ import zipfile
 import wx
 from cryptography.fernet import Fernet
 
-APP_VERSION = "1.1.8"
+APP_VERSION = "1.1.9"
 GITHUB_REPO = "neyman1993/cloud_explorer"
 
 

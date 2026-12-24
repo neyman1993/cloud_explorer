@@ -1557,3 +1557,30 @@ msgstr "Temporary folder saved. Remount currently connected drives to apply the 
 
 msgid "ВАЖНО: запомните или надёжно сохраните пароль и соль! Файлы шифруются локально перед отправкой в облако. Если забыть пароль или соль, расшифровать данные будет невозможно."
 msgstr "IMPORTANT: remember or safely back up your password and salt! Files are encrypted locally before upload. If you forget the password or salt, your data cannot be decrypted."
+
+msgid "Код 2FA (необязательно, если включена двухфакторная аутентификация):"
+msgstr "2FA code (optional, if two-factor authentication is enabled):"
+
+msgid "Обновление авторизации..."
+msgstr "Refreshing authorization..."
+
+msgid "На аккаунте Mega включена двухфакторная аутентификация (2FA).\nВведите актуальный одноразовый код из приложения-аутентификатора.\n\nПримечание: перед первым входом через программу нужно хотя бы раз войти в аккаунт Mega через браузер."
+msgstr "Two-factor authentication (2FA) is enabled on this Mega account.\nEnter the current one-time code from your authenticator app.\n\nNote: log in to Mega via a web browser at least once before signing in here."
+
+msgid "Код 2FA не подошёл или устарел. Введите новый код:"
+msgstr "The 2FA code was invalid or expired. Enter a new code:"
+
+msgid "Mega: двухфакторная аутентификация"
+msgstr "Mega: two-factor authentication"
+
+msgid "Аккаунт Mega требует двухфакторную аутентификацию (2FA).\nВведите актуальный одноразовый код 2FA (предварительно хотя бы раз войдите в Mega через браузер)."
+msgstr "This Mega account requires two-factor authentication (2FA).\nEnter a current one-time 2FA code (and log in via browser at least once first)."
+
+msgid "Не удалось войти в Mega.\nПроверьте логин, пароль и код 2FA."
+msgstr "Failed to sign in to Mega.\nCheck your login, password, and 2FA code."
+
+msgid "rclone не поддерживает вход в iCloud Drive через автоматический мастер (ошибка state \"authenticate\").\nДля работы iCloud в rclone требуется предварительная интерактивная настройка через консоль `rclone config` (с включённой опцией доступа к данным iCloud в веб-браузере)."
+msgstr "rclone does not support signing in to iCloud Drive via the automated wizard (state \"authenticate\" error).\nUsing iCloud with rclone requires interactive terminal setup via `rclone config` first (with iCloud web access enabled)."
+
+msgid "Ввод параметра"
+msgstr "Enter value"

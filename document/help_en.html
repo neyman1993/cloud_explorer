@@ -17,6 +17,7 @@
 <ul>
 <li><strong>OneDrive:</strong> after signing in with Microsoft in your browser, the app completes setup automatically (if multiple drive types or SharePoint drives exist, a selection dialog prompts you to choose one).</li>
 <li><strong>Mail.ru Cloud:</strong> requires a Mail.ru <strong>external app password</strong> (create one in Mail.ru security settings; using your main password causes a 401 error).</li>
+<li><strong>Mega (including 2FA):</strong> when adding or reauthorizing Mega, you can enter a <strong>2FA code</strong> from your authenticator app upfront, or the app will prompt for it automatically if 2FA is enabled. After a successful login, the session is saved in the encrypted config so you won't need to re-enter 2FA on every start. <em>Important:</em> log in to Mega via a web browser at least once before connecting through the app.</li>
 <li><strong>Google Drive &amp; Google Photos (<code>403: rate_limit_exceeded</code>):</strong> if rclone's shared client is rate-limited by Google, you have three options:
   <ul>
   <li>Create your own <strong>Client ID</strong> and <strong>Client Secret</strong> in Google Cloud Console (at your own risk): <em>New Project</em> → <em>APIs &amp; Services → Library → Google Drive API → enable this API</em> → <em>OAuth consent screen → Get started → External → Create</em> → <em>Create OAuth client (Desktop app) → Download JSON</em> and import via <strong>Load from client_secret.json...</strong>. Keys are saved for future Google accounts.</li>

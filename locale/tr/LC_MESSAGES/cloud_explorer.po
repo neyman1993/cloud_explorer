@@ -1557,3 +1557,30 @@ msgstr "Geçici klasör kaydedildi. Yeni önbellek yolunun uygulanması için ba
 
 msgid "ВАЖНО: запомните или надёжно сохраните пароль и соль! Файлы шифруются локально перед отправкой в облако. Если забыть пароль или соль, расшифровать данные будет невозможно."
 msgstr "ÖNEMLİ: parolanızı ve salt değerini mutlaka unutmayın veya güvenli bir yerde saklayın! Dosyalar buluta yüklenmeden önce yerel olarak şifrelenir. Parolayı veya salt değerini unutursanız verilerinizin şifresini çözemezsiniz."
+
+msgid "Код 2FA (необязательно, если включена двухфакторная аутентификация):"
+msgstr "2FA kodu (isteğe bağlı, iki faktörlü doğrulama etkinse):"
+
+msgid "Обновление авторизации..."
+msgstr "Yetkilendirme yenileniyor..."
+
+msgid "На аккаунте Mega включена двухфакторная аутентификация (2FA).\nВведите актуальный одноразовый код из приложения-аутентификатора.\n\nПримечание: перед первым входом через программу нужно хотя бы раз войти в аккаунт Mega через браузер."
+msgstr "Bu Mega hesabında iki faktörlü kimlik doğrulama (2FA) etkin.\nKimlik doğrulama uygulamanızdaki güncel tek kullanımlık kodu girin.\n\nNot: İlk bağlantıdan önce tarayıcı üzerinden Mega hesabınıza en az bir kez giriş yapın."
+
+msgid "Код 2FA не подошёл или устарел. Введите новый код:"
+msgstr "2FA kodu geçersiz veya süresi dolmuş. Yeni bir kod girin:"
+
+msgid "Mega: двухфакторная аутентификация"
+msgstr "Mega: iki faktörlü kimlik doğrulama"
+
+msgid "Аккаунт Mega требует двухфакторную аутентификацию (2FA).\nВведите актуальный одноразовый код 2FA (предварительно хотя бы раз войдите в Mega через браузер)."
+msgstr "Bu Mega hesabı iki faktörlü kimlik doğrulama (2FA) gerektiriyor.\nGüncel tek kullanımlık 2FA kodunu girin (öncesinde tarayıcıdan en az bir kez giriş yapın)."
+
+msgid "Не удалось войти в Mega.\nПроверьте логин, пароль и код 2FA."
+msgstr "Mega'ya giriş yapılamadı.\nKullanıcı adı, parola ve 2FA kodunu kontrol edin."
+
+msgid "rclone не поддерживает вход в iCloud Drive через автоматический мастер (ошибка state \"authenticate\").\nДля работы iCloud в rclone требуется предварительная интерактивная настройка через консоль `rclone config` (с включённой опцией доступа к данным iCloud в веб-браузере)."
+msgstr "rclone otomatik sihirbaz üzerinden iCloud Drive girişini desteklemiyor (state \"authenticate\" hatası).\niCloud için önce `rclone config` üzerinden etkileşimli kurulum gerekir (tarayıcıda iCloud web erişimi açık olmalıdır)."
+
+msgid "Ввод параметра"
+msgstr "Değer girin"
