@@ -1584,3 +1584,30 @@ msgstr "rclone does not support signing in to iCloud Drive via the automated wiz
 
 msgid "Ввод параметра"
 msgstr "Enter value"
+
+msgid "Для iCloud используйте основной пароль Apple ID (пароль приложения не подходит) и включите «Доступ к данным iCloud в интернете». Код 2FA будет запрошен на следующем шаге."
+msgstr "For iCloud, use your main Apple ID password (app-specific passwords do not work) and enable \"Access iCloud Data on the Web\" in Apple ID settings. Your 2FA code will be requested on the next step."
+
+msgid "Неверный Apple ID или пароль (ошибка 401).\nДля iCloud используйте основной пароль от Apple ID (пароль для приложений не подходит) и убедитесь, что в настройках Apple ID включён «Доступ к данным iCloud в интернете»."
+msgstr "Invalid Apple ID or password (error 401).\nFor iCloud, use your main Apple ID password (app-specific passwords do not work) and verify that \"Access iCloud Data on the Web\" is enabled in Apple ID settings."
+
+msgid "rclone не поддерживает этот шаг входа в iCloud Drive через автоматический мастер (ошибка state \"authenticate\").\nДля работы iCloud в rclone требуется предварительная настройка через консоль `rclone config` (с включённой опцией доступа к данным iCloud в веб-браузере)."
+msgstr "rclone does not support this iCloud Drive sign-in step via the automated wizard (state \"authenticate\" error).\nUsing iCloud in rclone requires initial setup via `rclone config` in a terminal (with iCloud Web access enabled)."
+
+msgid "Сессия iCloud устарела или не завершена. Повторите вход или используйте «Переавторизовать»."
+msgstr "The iCloud session has expired or was not completed. Try signing in again or use Reauthorize."
+
+msgid "Выполняется авторизация... Следуйте запросам на экране."
+msgstr "Authorizing... Follow the on-screen prompts."
+
+msgid "Введите пароль от аккаунта:"
+msgstr "Enter your account password:"
+
+msgid "Введите одноразовый код подтверждения (2FA).\nДля iCloud введите 6-значный код с устройства Apple или «sms», чтобы запросить код по SMS:"
+msgstr "Enter your one-time verification code (2FA).\nFor iCloud, enter the 6-digit code from your Apple device or type \"sms\" to request an SMS code:"
+
+msgid "Для iCloud используйте основной пароль Apple ID (пароль приложения не подходит) и включите «Доступ к данным iCloud в интернете» в настройках Apple ID. Код 2FA будет запрошен на следующем шаге."
+msgstr "For iCloud, use your main Apple ID password (app-specific passwords do not work) and enable \"Access iCloud Data on the Web\" in Apple ID settings. Your 2FA code will be requested on the next step."
+
+msgid "Mail.ru успешно добавлен."
+msgstr "Mail.ru has been added successfully."

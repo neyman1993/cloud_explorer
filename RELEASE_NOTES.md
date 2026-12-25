@@ -1,14 +1,14 @@
 [lang:ru]
-• Добавлена полная поддержка двухфакторной аутентификации (2FA) для Mega: одноразовый код можно указать сразу в окне входа или ввести при автоматическом запросе, сессия сохраняется в зашифрованном конфиге, а кнопка «Переавторизовать» для Mega теперь открывает окно повторного входа и 2FA вместо браузера.
-• Улучшен многошаговый мастер настройки остальных облачных сервисов (Proton Drive, Seafile, Internxt и др.): запросы одноразовых кодов, паролей и списков выбора теперь корректно открываются без зависания интерфейса, а для iCloud Drive выводится понятное пояснение ограничения rclone вместо технического текста ошибки.
-• Обновлена встроенная справка с рекомендациями по входу в Mega с 2FA.
+• Исправлено добавление и переавторизация iCloud Drive (`iclouddrive`): вход переведён в однопроцессный интерактивный режим с поддержкой запроса кода 2FA (и `sms`) без ошибки `unknown state "authenticate"`, исправлено автоименование по Apple ID и добавлено понятное сообщение при ошибке 401 / пароле приложения.
+• Из универсального окна добавления сервисов (`GenericProviderDlg`) скрыты внутренние служебные поля rclone (`Hide != 0`, такие как `trust_token`, `cookies`, `_auth_session`), а кнопка «Переавторизовать» для Mail.ru, iCloud Drive и остальных сервисов теперь работает через доступные диалоги и интерактивный ввод вместо шаблона `"y\ny\ny\n"`.
+• Обновлена встроенная справка с инструкцией по подключению iCloud Drive.
 
 [lang:en]
-• Added full Two-Factor Authentication (2FA) support for Mega: enter the 2FA code directly in the login dialog or when prompted automatically after login; the session is saved in the encrypted config, and Reauthorize for Mega now opens the Mega login/2FA dialog instead of trying to open a browser.
-• Hardened the multi-step setup wizard for other cloud providers (Proton Drive, Seafile, Internxt, etc.): interactive 2FA/OTP/password/choice prompts now appear reliably without freezing the UI thread, and iCloud Drive shows a clear explanation instead of raw CLI usage errors.
-• Updated built-in Help with Mega 2FA instructions.
+• Fixed iCloud Drive (`iclouddrive`) setup and reauthorization: authentication now runs in a single interactive process with full 2FA/`sms` prompting instead of failing with `unknown state "authenticate"`, auto-naming uses the Apple ID, and 401/app-password errors show clear guidance.
+• Hidden internal rclone configuration fields (`Hide != 0` such as `trust_token`, `cookies`, `_auth_session`) in the universal provider setup dialog, and upgraded Reauthorize for Mail.ru, iCloud Drive, and generic providers to use proper dialogs and interactive prompts instead of blind `"y\ny\ny\n"` input.
+• Updated built-in Help with iCloud Drive instructions.
 
 [lang:tr]
-• Mega için tam İki Faktörlü Kimlik Doğrulama (2FA) desteği eklendi: 2FA kodunu giriş penceresinde doğrudan girebilir veya giriş sonrasında otomatik sorulduğunda yazabilirsiniz; oturum şifreli yapılandırmaya kaydedilir ve Mega için Yeniden yetkilendir artık tarayıcı yerine giriş/2FA penceresini açar.
-• Diğer bulut sağlayıcıları (Proton Drive, Seafile, Internxt vb.) için çok adımlı kurulum sihirbazı iyileştirildi: 2FA/OTP/parola/seçim istemleri arayüzü dondurmadan açılır ve iCloud Drive için teknik CLI hatası yerine anlaşılır açıklama gösterilir.
-• Dahili Yardım belgeleri Mega 2FA yönergeleriyle güncellendi.
+• iCloud Drive (`iclouddrive`) ekleme ve yeniden yetkilendirme düzeltildi: giriş artık `unknown state "authenticate"` hatası vermeden tek süreçli etkileşimli kipte 2FA/`sms` kodu sorarak tamamlanıyor, Apple ID ile otomatik adlandırma ve 401/uygulama parolası için açıklayıcı hata mesajı eklendi.
+• Evrensel servis kurulum penceresinde dahili rclone alanları (`trust_token`, `cookies`, `_auth_session` gibi `Hide != 0` alanları) gizlendi; Mail.ru, iCloud Drive ve diğer servisler için Yeniden yetkilendir artık kör `"y\ny\ny\n"` girişi yerine gerçek iletişim kutularını ve etkileşimli istemleri kullanıyor.
+• Dahili Yardım belgeleri iCloud Drive yönergeleriyle güncellendi.

@@ -1584,3 +1584,30 @@ msgstr "rclone otomatik sihirbaz üzerinden iCloud Drive girişini desteklemiyor
 
 msgid "Ввод параметра"
 msgstr "Değer girin"
+
+msgid "Для iCloud используйте основной пароль Apple ID (пароль приложения не подходит) и включите «Доступ к данным iCloud в интернете». Код 2FA будет запрошен на следующем шаге."
+msgstr "iCloud için ana Apple ID parolanızı kullanın (uygulama parolaları çalışmaz) ve Apple ID ayarlarınızda \"Web'de iCloud Verilerine Eriş\" seçeneğini açın. 2FA kodu sonraki adımda istenecektir."
+
+msgid "Неверный Apple ID или пароль (ошибка 401).\nДля iCloud используйте основной пароль от Apple ID (пароль для приложений не подходит) и убедитесь, что в настройках Apple ID включён «Доступ к данным iCloud в интернете»."
+msgstr "Geçersiz Apple ID veya parola (401 hatası).\niCloud için ana Apple ID parolanızı kullanın (uygulama parolaları çalışmaz) ve Apple ID ayarlarınızda \"Web'de iCloud Verilerine Eriş\" seçeneğinin açık olduğunu doğrulayın."
+
+msgid "rclone не поддерживает этот шаг входа в iCloud Drive через автоматический мастер (ошибка state \"authenticate\").\nДля работы iCloud в rclone требуется предварительная настройка через консоль `rclone config` (с включённой опцией доступа к данным iCloud в веб-браузере)."
+msgstr "rclone bu iCloud Drive giriş adımını otomatik sihirbaz üzerinden desteklemiyor (state \"authenticate\" hatası).\niCloud için önce `rclone config` ile etkileşimli kurulum gerekir (tarayıcıda iCloud web erişimi açık olmalıdır)."
+
+msgid "Сессия iCloud устарела или не завершена. Повторите вход или используйте «Переавторизовать»."
+msgstr "iCloud oturumunun süresi dolmuş veya tamamlanmamış. Yeniden giriş yapın veya Yeniden yetkilendir kullanın."
+
+msgid "Выполняется авторизация... Следуйте запросам на экране."
+msgstr "Yetkilendirme yapılıyor... Ekrandaki istemleri izleyin."
+
+msgid "Введите пароль от аккаунта:"
+msgstr "Hesap parolanızı girin:"
+
+msgid "Введите одноразовый код подтверждения (2FA).\nДля iCloud введите 6-значный код с устройства Apple или «sms», чтобы запросить код по SMS:"
+msgstr "Tek kullanımlık doğrulama kodunu (2FA) girin.\niCloud için Apple cihazınızdaki 6 haneli kodu girin veya SMS istemek için \"sms\" yazın:"
+
+msgid "Для iCloud используйте основной пароль Apple ID (пароль приложения не подходит) и включите «Доступ к данным iCloud в интернете» в настройках Apple ID. Код 2FA будет запрошен на следующем шаге."
+msgstr "iCloud için ana Apple ID parolanızı kullanın (uygulama parolaları çalışmaz) ve Apple ID ayarlarınızda \"Web'de iCloud Verilerine Eriş\" seçeneğini açın. 2FA kodu sonraki adımda istenecektir."
+
+msgid "Mail.ru успешно добавлен."
+msgstr "Mail.ru başarıyla eklendi."

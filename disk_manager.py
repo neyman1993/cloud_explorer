@@ -1,6 +1,8 @@
 import wx
 import subprocess
 import threading
+import queue
+import time
 import os
 import json
 import configparser
@@ -521,16 +523,16 @@ class OAuthNameDlg(wx.Dialog):
 
 
 class OAuthWaitDlg(wx.Dialog):
-    """Окно ожидания завершения авторизации в браузере с кнопкой Отмена."""
+    """Окно ожидания завершения авторизации с кнопкой Отмена."""
 
-    def __init__(self, parent, backend_label, on_cancel_callback):
+    def __init__(self, parent, backend_label, on_cancel_callback, wait_text=None):
         super().__init__(parent, title=backend_label, size=(420, 160), style=wx.DEFAULT_DIALOG_STYLE)
         self.on_cancel_callback = on_cancel_callback
         self.cancelled = False
 
         v = wx.BoxSizer(wx.VERTICAL)
         v.Add(
-            wx.StaticText(self, label=_("Завершите вход в открывшемся окне браузера...")),
+            wx.StaticText(self, label=wait_text or _("Завершите вход в открывшемся окне браузера...")),
             0,
             wx.ALL | wx.ALIGN_CENTER,
             18,
@@ -556,29 +558,48 @@ class OAuthWaitDlg(wx.Dialog):
 class GenericProviderDlg(wx.Dialog):
     """Универсальный диалог настройки любого провайдера rclone."""
 
-    def __init__(self, parent, provider):
+    def __init__(self, parent, provider, allow_name_edit=True, initial_name="", initial_params=None):
         desc = provider.get("Description") or provider.get("Name", "")
+        btype = provider.get("Name", "")
+        title = f"{_('Добавить')}: {desc}" if allow_name_edit else f"{_('Переавторизовать')}: {initial_name}"
         super().__init__(
             parent,
-            title=f"{_('Добавить')}: {desc}",
-            size=(520, 520),
+            title=title,
+            size=(520, 520 if allow_name_edit else 440),
             style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
         )
         self.provider = provider
+        self.allow_name_edit = allow_name_edit
         self.field_controls = []
+        init_map = initial_params or {}
 
         outer = wx.BoxSizer(wx.VERTICAL)
         scroll = wx.ScrolledWindow(self, style=wx.VSCROLL)
         scroll.SetScrollRate(0, 15)
         v = wx.BoxSizer(wx.VERTICAL)
 
-        v.Add(wx.StaticText(scroll, label=_("Имя диска (оставьте пустым — подставится сервис и логин):")), 0, wx.LEFT | wx.RIGHT | wx.TOP, 8)
-        self.name_ctrl = wx.TextCtrl(scroll, value="")
-        v.Add(self.name_ctrl, 0, wx.EXPAND | wx.ALL, 6)
+        if btype == "iclouddrive":
+            hint = wx.StaticText(
+                scroll,
+                label=_(
+                    "Для iCloud используйте основной пароль Apple ID (пароль приложения не подходит) "
+                    "и включите «Доступ к данным iCloud в интернете» в настройках Apple ID. "
+                    "Код 2FA будет запрошен на следующем шаге."
+                ),
+            )
+            hint.Wrap(460)
+            v.Add(hint, 0, wx.EXPAND | wx.ALL, 8)
+
+        if allow_name_edit:
+            v.Add(wx.StaticText(scroll, label=_("Имя диска (оставьте пустым — подставится сервис и логин):")), 0, wx.LEFT | wx.RIGHT | wx.TOP, 8)
+            self.name_ctrl = wx.TextCtrl(scroll, value=initial_name)
+            v.Add(self.name_ctrl, 0, wx.EXPAND | wx.ALL, 6)
+        else:
+            self.name_ctrl = None
 
         options = [
             opt for opt in (provider.get("Options") or [])
-            if not opt.get("Advanced", False)
+            if not opt.get("Advanced", False) and not opt.get("Hide", 0)
         ]
 
         for opt in options:
@@ -588,9 +609,12 @@ class GenericProviderDlg(wx.Dialog):
             help_text = (opt.get("Help") or "").splitlines()[0]
             required = bool(opt.get("Required", False))
             is_pwd = bool(opt.get("IsPassword", False))
-            default_val = opt.get("DefaultStr")
-            if default_val is None:
-                default_val = "" if opt.get("Default") is None else str(opt.get("Default"))
+            if opt_name in init_map and not is_pwd:
+                default_val = str(init_map[opt_name])
+            else:
+                default_val = opt.get("DefaultStr")
+                if default_val is None:
+                    default_val = "" if opt.get("Default") is None else str(opt.get("Default"))
 
             label_str = f"{opt_name}{'*' if required else ''}"
             if help_text:
@@ -625,7 +649,7 @@ class GenericProviderDlg(wx.Dialog):
         apply_theme(self)
 
     def get_values(self):
-        name = self.name_ctrl.GetValue().strip()
+        name = self.name_ctrl.GetValue().strip() if self.name_ctrl else ""
         params = {}
         missing = []
         for opt_name, ctrl, required in self.field_controls:
@@ -1117,40 +1141,119 @@ class DiskManager(wx.Dialog):
                 self.show_short_message(_("Mega"), err_msg, wx.ICON_ERROR)
             return
 
+        if rtype == "mailru":
+            from dialogs import MailruDlg
+
+            cfg = configparser.ConfigParser()
+            cfg.optionxform = str
+            existing_user = ""
+            try:
+                cfg.read(CONF_PATH, encoding="utf-8")
+                if cfg.has_section(remote_name):
+                    existing_user = cfg.get(remote_name, "user", fallback="").strip()
+            except Exception:
+                pass
+            d = MailruDlg(
+                self,
+                validator=lambda win: (
+                    (_("Mail.ru"), _("Заполните логин и пароль."), win.e if not win.e.GetValue().strip() else win.p)
+                    if (not win.e.GetValue().strip() or not win.p.GetValue())
+                    else None
+                ),
+                allow_name_edit=False,
+                initial_name=remote_name,
+                initial_user=existing_user,
+            )
+            if d.ShowModal() != wx.ID_OK:
+                d.Destroy()
+                return
+            user = d.e.GetValue().strip()
+            password = d.p.GetValue()
+            d.Destroy()
+            ok, err_msg = self._connect_mailru_remote(remote_name, user, password, overwrite=True)
+            if ok:
+                self.show_short_message(_("Готово"), f"{_('Авторизация обновлена')}: {remote_name}")
+            elif err_msg:
+                self.show_short_message(_("Ошибка"), err_msg, wx.ICON_ERROR)
+            return
+
+        if rtype == "iclouddrive":
+            providers = load_rclone_providers()
+            prov = next((p for p in providers if p.get("Name") == "iclouddrive"), None)
+            if not prov:
+                prov = {
+                    "Name": "iclouddrive",
+                    "Description": "iCloud Drive and Photos",
+                    "Options": [
+                        {"Name": "service", "Help": "iCloud service to use.", "Required": True, "DefaultStr": "drive",
+                         "Examples": [{"Value": "drive"}, {"Value": "photos"}]},
+                        {"Name": "apple_id", "Help": "Apple ID.", "Required": True},
+                        {"Name": "password", "Help": "Password.", "Required": True, "IsPassword": True},
+                    ],
+                }
+            cfg = configparser.ConfigParser()
+            cfg.optionxform = str
+            init_params = {}
+            try:
+                cfg.read(CONF_PATH, encoding="utf-8")
+                if cfg.has_section(remote_name):
+                    for k in ("service", "apple_id"):
+                        v = cfg.get(remote_name, k, fallback="").strip()
+                        if v:
+                            init_params[k] = v
+            except Exception:
+                pass
+            d = GenericProviderDlg(
+                self,
+                prov,
+                allow_name_edit=False,
+                initial_name=remote_name,
+                initial_params=init_params,
+            )
+            _bind_dialog_validator(d, lambda win: self._validate_generic_dlg(win, allow_existing=True))
+            while True:
+                if d.ShowModal() != wx.ID_OK:
+                    d.Destroy()
+                    return
+                _n, params, _m = d.get_values()
+                cmd = self._build_generic_create_cmd(remote_name, "iclouddrive", params)
+                ok_cfg, err_cfg = self._execute_generic_or_icloud_config(
+                    CONF_PATH, remote_name, "iclouddrive", cmd, overwrite=True
+                )
+                if not ok_cfg:
+                    if not err_cfg:
+                        continue
+                    self._show_generic_setup_error("iclouddrive", remote_name, err_cfg, parent=d)
+                    continue
+                save_config_now()
+                d.Destroy()
+                self.show_short_message(_("Готово"), f"{_('Авторизация обновлена')}: {remote_name}")
+                return
+
         accessible_helper.speak(_("Обновление авторизации..."))
 
-        def worker():
-            si = subprocess.STARTUPINFO()
-            si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-            si.wShowWindow = 0
-            try:
-                res = subprocess.run(
-                    [RCLONE_EXE, "--config", CONF_PATH, "config", "reconnect", f"{remote_name}:"],
-                    startupinfo=si,
-                    input="y\ny\ny\n",
-                    capture_output=True,
-                    text=True,
-                    encoding="utf-8",
-                    errors="ignore",
-                    timeout=180,
-                )
-                code = res.returncode
-                stdout, stderr = res.stdout.strip(), res.stderr.strip()
-            except Exception as ex:
-                code, stdout, stderr = -1, "", str(ex)
+        def work_reconnect(state, wait_dlg):
+            return self._run_rclone_interactive_stdin(
+                CONF_PATH,
+                ["config", "reconnect", f"{remote_name}:"],
+                remote_name,
+                state=state,
+                parent_win=wait_dlg,
+            )
 
-            save_config_now()
-            if code == 0:
-                wx.CallAfter(self.show_short_message, _("Готово"), f"{_('Авторизация обновлена')}: {remote_name}")
-            else:
-                wx.CallAfter(
-                    self.show_short_message,
-                    _("Ошибка"),
-                    f"{_('Не удалось обновить авторизацию')}:\n{stderr or stdout}",
-                    wx.ICON_ERROR,
-                )
-
-        threading.Thread(target=worker, daemon=True).start()
+        res = self._run_with_wait_dialog(remote_name, _("Обновление авторизации..."), work_reconnect)
+        save_config_now()
+        if res.get("cancelled"):
+            return
+        if res.get("ok"):
+            self.show_short_message(_("Готово"), f"{_('Авторизация обновлена')}: {remote_name}")
+        else:
+            err_txt = res.get("err") or ""
+            self.show_short_message(
+                _("Ошибка"),
+                f"{_('Не удалось обновить авторизацию')}:\n{err_txt}",
+                wx.ICON_ERROR,
+            )
 
     def on_add_provider(self, e):
         providers = load_rclone_providers()
@@ -1180,33 +1283,100 @@ class DiskManager(wx.Dialog):
         else:
             self.add_generic_provider(provider)
 
-    def add_generic_provider(self, provider):
-        d = GenericProviderDlg(self, provider)
-        backend_type = provider.get("Name", "")
-        accessible_helper.speak(_("Оставьте имя диска пустым, чтобы подставились сервис и логин."))
+    def _snapshot_remote_section(self, name):
+        try:
+            cfg = configparser.ConfigParser()
+            cfg.optionxform = str
+            cfg.read(CONF_PATH, encoding="utf-8")
+            if cfg.has_section(name):
+                return list(cfg.items(name))
+        except Exception:
+            pass
+        return None
 
-        def _validate_generic(win):
-            name, params, missing = win.get_values()
-            if name:
-                ok, err = validate_remote_name(name)
-                if not ok:
-                    return (_("Ошибка"), err, win.name_ctrl)
-            if name and self.remote_name_exists(name):
+    def _restore_or_delete_remote_section(self, name, backup_section=None, overwrite=False):
+        try:
+            if overwrite and backup_section is not None:
+                cfg = configparser.ConfigParser()
+                cfg.optionxform = str
+                cfg.read(CONF_PATH, encoding="utf-8")
+                if cfg.has_section(name):
+                    cfg.remove_section(name)
+                cfg.add_section(name)
+                for k, v in backup_section:
+                    cfg.set(name, k, v)
+                with open(CONF_PATH, "w", encoding="utf-8") as f:
+                    cfg.write(f)
+                save_config_now()
+            elif not overwrite:
+                run_rclone(["config", "delete", name])
+                remove_remote_from_order(name)
+        except Exception:
+            pass
+
+    def _validate_generic_dlg(self, win, allow_existing=False):
+        name, params, missing = win.get_values()
+        if not allow_existing and name:
+            ok, err = validate_remote_name(name)
+            if not ok:
+                return (_("Ошибка"), err, win.name_ctrl)
+            if self.remote_name_exists(name):
                 return (
                     _("Ошибка"),
                     _("Диск с таким именем уже есть.\nИзмените имя или нажмите Отмена."),
                     win.name_ctrl,
                 )
-            if missing:
-                first_missing = next((c for opt_n, c, req in win.field_controls if req and not c.GetValue().strip()), win.name_ctrl)
-                return (
-                    _("Ошибка"),
-                    f"{_('Заполните обязательные поля')}: {', '.join(missing)}",
-                    first_missing,
-                )
-            return None
+        if missing:
+            first_missing = next((c for opt_n, c, req in win.field_controls if req and not c.GetValue().strip()), win.name_ctrl)
+            return (
+                _("Ошибка"),
+                f"{_('Заполните обязательные поля')}: {', '.join(missing)}",
+                first_missing,
+            )
+        return None
 
-        _bind_dialog_validator(d, _validate_generic)
+    def _build_generic_create_cmd(self, name, backend_type, params):
+        cmd = ["config", "create", name, backend_type, "--obscure"]
+        for k, v in params.items():
+            cmd += [k, v]
+        return cmd
+
+    def _format_generic_setup_error(self, backend_type, err_cfg):
+        err_low = (err_cfg or "").lower()
+        if backend_type == "iclouddrive":
+            if "incorrect username or password" in err_low or "401" in err_low:
+                return _(
+                    "Неверный Apple ID или пароль (ошибка 401).\n"
+                    "Для iCloud используйте основной пароль от Apple ID (пароль для приложений не подходит) "
+                    "и убедитесь, что в настройках Apple ID включён «Доступ к данным iCloud в интернете»."
+                )
+            if 'unknown state "authenticate"' in err_low:
+                return _(
+                    "rclone не поддерживает этот шаг входа в iCloud Drive через автоматический мастер (ошибка state \"authenticate\").\n"
+                    "Для работы iCloud в rclone требуется предварительная настройка через консоль `rclone config` (с включённой опцией доступа к данным iCloud в веб-браузере)."
+                )
+            if "trust token" in err_low or "reauth" in err_low:
+                return _(
+                    "Сессия iCloud устарела или не завершена. Повторите вход или используйте «Переавторизовать»."
+                )
+        return err_cfg
+
+    def _show_generic_setup_error(self, backend_type, name, err_cfg, parent=None):
+        logger.log_error(f"Generic provider setup failed ({backend_type}/{name}): {err_cfg}")
+        err_display = self._format_generic_setup_error(backend_type, err_cfg)
+        wx.MessageBox(
+            f"{_('Не удалось добавить диск')}:\n{err_display}",
+            _("Ошибка"),
+            wx.OK | wx.ICON_ERROR,
+            parent=parent or self,
+        )
+
+    def add_generic_provider(self, provider):
+        d = GenericProviderDlg(self, provider)
+        backend_type = provider.get("Name", "")
+        accessible_helper.speak(_("Оставьте имя диска пустым, чтобы подставились сервис и логин."))
+
+        _bind_dialog_validator(d, lambda win: self._validate_generic_dlg(win, allow_existing=False))
 
         while True:
             if d.ShowModal() != wx.ID_OK:
@@ -1215,28 +1385,17 @@ class DiskManager(wx.Dialog):
 
             name, params, missing = d.get_values()
             if not name:
-                login_hint = params.get("user") or params.get("username") or ""
+                login_hint = params.get("user") or params.get("username") or params.get("apple_id") or ""
                 name = build_auto_remote_name(backend_type, login_hint, self.get_existing_remote_names())
 
-            cmd = ["config", "create", name, backend_type, "--obscure"]
-            for k, v in params.items():
-                cmd += [k, v]
-
-            ok_cfg, err_cfg = self._run_generic_config_flow(CONF_PATH, name, backend_type, cmd)
+            cmd = self._build_generic_create_cmd(name, backend_type, params)
+            ok_cfg, err_cfg = self._execute_generic_or_icloud_config(
+                CONF_PATH, name, backend_type, cmd, overwrite=False
+            )
             if not ok_cfg:
-                logger.log_error(f"Generic provider setup failed ({backend_type}/{name}): {err_cfg}")
-                err_display = err_cfg
-                if backend_type == "iclouddrive" and 'unknown state "authenticate"' in err_cfg.lower():
-                    err_display = _(
-                        "rclone не поддерживает вход в iCloud Drive через автоматический мастер (ошибка state \"authenticate\").\n"
-                        "Для работы iCloud в rclone требуется предварительная интерактивная настройка через консоль `rclone config` (с включённой опцией доступа к данным iCloud в веб-браузере)."
-                    )
-                wx.MessageBox(
-                    f"{_('Не удалось добавить диск')}:\n{err_display}",
-                    _("Ошибка"),
-                    wx.OK | wx.ICON_ERROR,
-                    parent=d,
-                )
+                if not err_cfg:
+                    continue
+                self._show_generic_setup_error(backend_type, name, err_cfg, parent=d)
                 continue
 
             append_remote_to_order(name)
@@ -1247,6 +1406,34 @@ class DiskManager(wx.Dialog):
                 self.GetParent().refresh_remotes()
             d.Destroy()
             return
+
+    def _connect_mailru_remote(self, name, user, password, overwrite=False):
+        backup_section = self._snapshot_remote_section(name) if overwrite else None
+        try:
+            stdout, stderr, code = run_rclone_full([
+                "config", "create",
+                name,
+                "mailru",
+                "--obscure",
+                "user", user,
+                "pass", password
+            ])
+            if code != 0:
+                err_raw = stderr or stdout or "rclone error"
+                if "401" in err_raw or "authsrpcomplete" in err_raw.lower():
+                    raise RuntimeError(
+                        _("Неверный логин или пароль приложения Mail.ru (ошибка 401). Используйте пароль для внешнего приложения Mail.ru.")
+                    )
+                raise RuntimeError(err_raw)
+
+            if not overwrite:
+                append_remote_to_order(name)
+            save_config_now()
+            return True, ""
+        except Exception as ex:
+            self._restore_or_delete_remote_section(name, backup_section, overwrite=overwrite)
+            logger.log_error(f"Mail.ru auth failed ({name}): {ex}")
+            return False, f"{_('Не удалось добавить Mail.ru')}:\n{ex}"
 
     def add_mailru(self, e):
         from dialogs import MailruDlg
@@ -1275,39 +1462,19 @@ class DiskManager(wx.Dialog):
         name = d.n.GetValue().strip()
         user = d.e.GetValue().strip()
         password = d.p.GetValue()
+        d.Destroy()
         if not name:
             name = build_auto_remote_name("mailru", user, self.get_existing_remote_names())
 
-        try:
-            stdout, stderr, code = run_rclone_full([
-                "config", "create",
-                name,
-                "mailru",
-                "--obscure",
-                "user", user,
-                "pass", password
-            ])
-            if code != 0:
-                err_raw = stderr or stdout or "rclone error"
-                if "401" in err_raw or "authsrpcomplete" in err_raw.lower():
-                    raise RuntimeError(
-                        _("Неверный логин или пароль приложения Mail.ru (ошибка 401). Используйте пароль для внешнего приложения Mail.ru.")
-                    )
-                raise RuntimeError(err_raw)
-
-            append_remote_to_order(name)
-            save_config_now()
+        ok, err_msg = self._connect_mailru_remote(name, user, password, overwrite=False)
+        if ok:
             accessible_helper.speak(f"{_('Диск добавлен')}: {name}")
             self.refresh()
             if self.GetParent():
                 self.GetParent().refresh_remotes()
-            d.Destroy()
-            return
-        except Exception as ex:
-            logger.log_error(f"Mail.ru auth failed ({name}): {ex}")
-            self.show_short_message(_("Ошибка"), f"{_('Не удалось добавить Mail.ru')}:\n{ex}", wx.ICON_ERROR)
-            d.Destroy()
-            return
+            self.show_short_message(_("Mail.ru"), _("Mail.ru успешно добавлен."))
+        elif err_msg:
+            self.show_short_message(_("Ошибка"), err_msg, wx.ICON_ERROR)
 
     def _prompt_mega_2fa(self, invalid_last=False):
         prompt = _(
@@ -1525,6 +1692,279 @@ class DiskManager(wx.Dialog):
 
         return cmd
 
+    def _run_ui_dialog(self, ask_fn, fallback_val, parent_win=None):
+        holder = {"val": fallback_val}
+        win = parent_win or self
+        if wx.IsMainThread():
+            ask_fn(win, holder)
+            return holder["val"]
+        ev = threading.Event()
+
+        def _wrapped():
+            try:
+                ask_fn(win, holder)
+            finally:
+                ev.set()
+
+        wx.CallAfter(_wrapped)
+        ev.wait(timeout=300)
+        return holder["val"]
+
+    def _terminate_proc_tree(self, state):
+        state["cancelled"] = True
+        proc = state.get("proc")
+        if proc and proc.poll() is None:
+            try:
+                proc.terminate()
+            except Exception:
+                pass
+            try:
+                si = subprocess.STARTUPINFO()
+                si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+                si.wShowWindow = 0
+                subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], startupinfo=si)
+            except Exception:
+                pass
+
+    def _run_with_wait_dialog(self, backend_label, wait_text, work_fn):
+        state = {"proc": None, "cancelled": False}
+        wait_dlg = OAuthWaitDlg(self, backend_label, lambda: self._terminate_proc_tree(state), wait_text=wait_text)
+        result = {"ok": False, "err": "", "cancelled": False}
+
+        def worker():
+            try:
+                ok, err = work_fn(state, wait_dlg)
+                result["ok"] = bool(ok)
+                result["err"] = err or ""
+            except Exception as ex:
+                result["ok"] = False
+                result["err"] = str(ex)
+            finally:
+                result["cancelled"] = bool(state.get("cancelled"))
+                wx.CallAfter(lambda: wait_dlg.IsModal() and wait_dlg.EndModal(wx.ID_OK))
+
+        threading.Thread(target=worker, daemon=True).start()
+        wait_dlg.ShowModal()
+        wait_dlg.Destroy()
+        if state.get("cancelled"):
+            result["cancelled"] = True
+        return result
+
+    def _prompt_interactive_stdin_line(self, buf_text, backend_label, parent_win=None):
+        low = buf_text.lower()
+        lines = [ln.strip() for ln in buf_text.splitlines() if ln.strip()]
+        if not lines:
+            return None, False
+        last = lines[-1].lower()
+
+        is_prompt = (
+            last.endswith((">", "?", ":", ")"))
+            or any(
+                k in low
+                for k in (
+                    "enter a value",
+                    "enter a string",
+                    "enter your",
+                    "choose an alternative",
+                    "choose a number",
+                    "edit advanced config",
+                    "keep this",
+                    "already have a token",
+                    "2fa",
+                    "sms",
+                    "verification code",
+                    "password",
+                )
+            )
+        )
+        if not is_prompt:
+            return None, False
+
+        if last.startswith(("notice:", "info :", "debug :", "error :")) and not any(
+            k in low for k in ("enter ", "2fa", "sms", "verification code", "y/n", ">")
+        ):
+            return None, False
+
+        if "edit advanced config?" in low:
+            return "n", True
+        if (
+            "keep this" in low
+            or "already have a token" in low
+            or "type in my own password" in low
+            or "use auto config" in low
+        ):
+            return "y", True
+
+        if "iclouddrive" in backend_label.lower() or "icloud" in backend_label.lower() or any(
+            k in low for k in ("2fa", "sms", "verification code", "trusted device", "hsa2")
+        ):
+            is_pwd = "password" in low and not any(k in low for k in ("2fa", "sms", "verification code", "code"))
+            if is_pwd:
+                prompt = f"{backend_label}: {_('Введите пароль от аккаунта:')}"
+            elif "icloud" in backend_label.lower() or "2fa" in low or "sms" in low or "verification code" in low:
+                prompt = _(
+                    "Введите одноразовый код подтверждения (2FA).\n"
+                    "Для iCloud введите 6-значный код с устройства Apple или «sms», чтобы запросить код по SMS:"
+                )
+            else:
+                prompt = "\n".join(lines[-4:])
+        else:
+            is_pwd = "password" in low
+            prompt = "\n".join(lines[-4:])
+
+        title = f"{backend_label}: {_('Ввод параметра')}"
+
+        def ask_fn(win, holder):
+            if win and not win.IsBeingDeleted():
+                if is_pwd:
+                    dlg = wx.PasswordEntryDialog(win, prompt, title, "")
+                else:
+                    dlg = wx.TextEntryDialog(win, prompt, title, "")
+                apply_theme(dlg)
+                if dlg.ShowModal() == wx.ID_OK:
+                    holder["val"] = dlg.GetValue().strip()
+                else:
+                    holder["val"] = None
+                dlg.Destroy()
+
+        ans = self._run_ui_dialog(ask_fn, None, parent_win=parent_win)
+        return ans, True
+
+    def _run_rclone_interactive_stdin(self, conf_path, cmd_args, backend_label, state=None, parent_win=None):
+        """
+        Запускает `rclone` в одном непрерывном интерактивном процессе (без `--non-interactive`),
+        обрабатывая 2FA/SMS/подтверждения через stdin без потери сессии в памяти (критично для iCloud).
+        """
+        si = subprocess.STARTUPINFO()
+        si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+        si.wShowWindow = 0
+
+        full_cmd = [RCLONE_EXE, "--config", conf_path, *cmd_args]
+        try:
+            proc = subprocess.Popen(
+                full_cmd,
+                startupinfo=si,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                bufsize=0,
+            )
+        except Exception as ex:
+            return False, str(ex)
+
+        if state is not None:
+            state["proc"] = proc
+
+        q = queue.Queue()
+
+        def reader():
+            fd = proc.stdout.fileno()
+            try:
+                while True:
+                    chunk = os.read(fd, 512)
+                    if not chunk:
+                        break
+                    q.put(chunk.decode("utf-8", errors="ignore"))
+            except Exception:
+                pass
+            finally:
+                q.put(None)
+
+        threading.Thread(target=reader, daemon=True).start()
+
+        all_chunks = []
+        prompt_buf = ""
+        eof = False
+        last_rx = time.monotonic()
+
+        while not eof:
+            if state and state.get("cancelled"):
+                return False, ""
+            try:
+                item = q.get(timeout=0.15)
+                if item is None:
+                    eof = True
+                else:
+                    all_chunks.append(item)
+                    prompt_buf += item
+                    last_rx = time.monotonic()
+            except queue.Empty:
+                if proc.poll() is not None and q.empty():
+                    break
+                if prompt_buf.strip() and (time.monotonic() - last_rx) >= 0.30:
+                    ans, handled = self._prompt_interactive_stdin_line(
+                        prompt_buf, backend_label, parent_win=parent_win
+                    )
+                    if handled:
+                        if ans is None:
+                            self._terminate_proc_tree(state if state is not None else {"proc": proc, "cancelled": False})
+                            return False, ""
+                        try:
+                            proc.stdin.write((ans + "\n").encode("utf-8"))
+                            proc.stdin.flush()
+                        except Exception:
+                            break
+                        prompt_buf = ""
+                        last_rx = time.monotonic()
+
+        try:
+            rc = proc.wait(timeout=15)
+        except Exception:
+            rc = proc.poll()
+        full_out = "".join(all_chunks).strip()
+        if state and state.get("cancelled"):
+            return False, ""
+        if rc == 0:
+            return True, ""
+        err_lines = [
+            ln.strip() for ln in full_out.splitlines()
+            if ln.strip() and not ln.strip().startswith(("Usage:", "Flags:", "Use ", "--", "-h,"))
+        ]
+        detail = "\n".join(err_lines[-6:]) if err_lines else (full_out or _("Авторизация не завершена."))
+        logger.log_error(f"rclone interactive step failed ({backend_label}): {detail}")
+        return False, detail
+
+    def _execute_generic_or_icloud_config(self, conf_path, name, backend_type, cmd, overwrite=False):
+        backup_section = self._snapshot_remote_section(name) if overwrite else None
+
+        def worker(state, wait_dlg):
+            if backend_type == "iclouddrive":
+                ok, err = self._run_rclone_interactive_stdin(
+                    conf_path,
+                    cmd,
+                    "iCloud",
+                    state=state,
+                    parent_win=wait_dlg,
+                )
+            else:
+                ok, err = self._execute_rclone_config_steps(
+                    conf_path=conf_path,
+                    section_name=name,
+                    backend_type=backend_type,
+                    initial_args=cmd,
+                    backend_label=backend_type,
+                    state=state,
+                    parent_win=wait_dlg,
+                )
+            if not ok:
+                return False, err
+
+            if backend_type == "iclouddrive":
+                out, err_lsd, code_lsd = run_rclone_full(["lsd", f"{name}:", "--max-depth", "1"])
+                if code_lsd != 0:
+                    return False, (err_lsd or out or "iCloud validation failed").strip()
+            return True, ""
+
+        label = "iCloud Drive" if backend_type == "iclouddrive" else backend_type
+        wait_msg = _("Выполняется авторизация... Следуйте запросам на экране.")
+        res = self._run_with_wait_dialog(label, wait_msg, worker)
+        if not res.get("ok"):
+            self._restore_or_delete_remote_section(name, backup_section, overwrite=overwrite)
+            if res.get("cancelled"):
+                return False, ""
+            return False, res.get("err") or _("Авторизация не завершена.")
+        return True, ""
+
     def _choose_config_option_sync(self, opt, backend_label, parent_win=None):
         """
         Выбирает ответ для шага rclone `--non-interactive`.
@@ -1540,22 +1980,7 @@ class DiskManager(wx.Dialog):
             return "true"
 
         def _run_ui_ask(ask_fn, fallback_val):
-            holder = {"val": fallback_val}
-            win = parent_win or self
-            if wx.IsMainThread():
-                ask_fn(win, holder)
-                return holder["val"]
-            ev = threading.Event()
-
-            def _wrapped():
-                try:
-                    ask_fn(win, holder)
-                finally:
-                    ev.set()
-
-            wx.CallAfter(_wrapped)
-            ev.wait(timeout=300)
-            return holder["val"]
+            return self._run_ui_dialog(ask_fn, fallback_val, parent_win=parent_win)
 
         if isinstance(examples, list) and len(examples) > 1:
             labels = []
@@ -1718,24 +2143,7 @@ class DiskManager(wx.Dialog):
         tmp_section = "_oauth_tmp"
 
         state = {"proc": None, "cancelled": False}
-
-        def cancel_proc():
-            state["cancelled"] = True
-            proc = state.get("proc")
-            if proc and proc.poll() is None:
-                try:
-                    proc.terminate()
-                except Exception:
-                    pass
-                try:
-                    si = subprocess.STARTUPINFO()
-                    si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-                    si.wShowWindow = 0
-                    subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], startupinfo=si)
-                except Exception:
-                    pass
-
-        wait_dlg = OAuthWaitDlg(self, backend_label, cancel_proc)
+        wait_dlg = OAuthWaitDlg(self, backend_label, lambda: self._terminate_proc_tree(state))
         accessible_helper.speak(_("Открыт браузер для авторизации..."))
         outcome = {"ok": False, "err": "", "name": user_name}
 

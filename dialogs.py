@@ -12,9 +12,12 @@ from settings import apply_theme, get_effective_temp_dir, _
 
 
 class MailruDlg(wx.Dialog):
-    def __init__(self, parent, validator=None):
-        super().__init__(parent, title="Mail.ru", size=(420, 380), style=wx.DEFAULT_DIALOG_STYLE)
+    def __init__(self, parent, validator=None, allow_name_edit=True, initial_name="", initial_user=""):
+        title = "Mail.ru" if allow_name_edit else f"{_('Переавторизовать')}: {initial_name}"
+        size = (420, 385) if allow_name_edit else (420, 325)
+        super().__init__(parent, title=title, size=size, style=wx.DEFAULT_DIALOG_STYLE)
         self._validator = validator
+        self.allow_name_edit = allow_name_edit
 
         v = wx.BoxSizer(wx.VERTICAL)
 
@@ -28,12 +31,15 @@ class MailruDlg(wx.Dialog):
 
         v.Add(wx.StaticLine(self), 0, wx.EXPAND | wx.ALL, 10)
 
-        v.Add(wx.StaticText(self, label=_("Имя диска (оставьте пустым — подставится сервис и логин):")), 0, wx.LEFT | wx.RIGHT, 10)
-        self.n = wx.TextCtrl(self, value="")
-        v.Add(self.n, 0, wx.EXPAND | wx.ALL, 5)
+        if allow_name_edit:
+            v.Add(wx.StaticText(self, label=_("Имя диска (оставьте пустым — подставится сервис и логин):")), 0, wx.LEFT | wx.RIGHT, 10)
+            self.n = wx.TextCtrl(self, value=initial_name)
+            v.Add(self.n, 0, wx.EXPAND | wx.ALL, 5)
+        else:
+            self.n = None
 
         v.Add(wx.StaticText(self, label=_("Почта:")), 0, wx.LEFT, 10)
-        self.e = wx.TextCtrl(self)
+        self.e = wx.TextCtrl(self, value=initial_user)
         v.Add(self.e, 0, wx.EXPAND | wx.ALL, 5)
 
         v.Add(wx.StaticText(self, label=_("Пароль приложения:")), 0, wx.LEFT, 10)
