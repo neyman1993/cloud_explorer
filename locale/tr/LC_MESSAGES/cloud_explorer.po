@@ -1611,3 +1611,18 @@ msgstr "iCloud için ana Apple ID parolanızı kullanın (uygulama parolaları �
 
 msgid "Mail.ru успешно добавлен."
 msgstr "Mail.ru başarıyla eklendi."
+
+msgid "Сервер Apple временно ограничил попытки входа (код -900007 / защита учётной записи).\nПодождите 15–30 минут перед следующей попыткой (не нажимайте «ОК» много раз подряд), войдите на icloud.com в браузере и при необходимости отключите VPN."
+msgstr "Apple giriş denemelerini geçici olarak sınırladı (kod -900007 / hesap güvenlik kontrolü).\nTekrar denemeden önce 15–30 dakika bekleyin (art arda Tamam'a basmayın), tarayıcıda icloud.com'a giriş yapın ve gerekirse VPN'i kapatın."
+
+msgid "Apple отклонил подтверждение 2FA (ошибка 409 / защита данных iCloud).\nПроверьте, что в настройках Apple ID включён «Доступ к данным iCloud в интернете» и выключена «Расширенная защита данных». При повторяющейся ошибке 409 переключите ветку rclone на «Бета» в Настройках."
+msgstr "Apple 2FA doğrulamasını reddetti (409 hatası / iCloud veri koruması).\nApple ID ayarlarınızda \"Web'de iCloud Verilerine Eriş\" seçeneğinin açık ve İleri Düzey Veri Koruma'nın kapalı olduğunu doğrulayın. 409 hatası sürerse Ayarlar'dan rclone kanalını Beta'ya geçirin."
+
+msgid "Вход в iCloud Drive не завершён (не передан код 2FA или сессия сброшена).\nЕсли код не приходит на устройство Apple, введите «sms» в окне запроса 2FA или переключите ветку rclone на «Бета» в Настройках."
+msgstr "iCloud Drive girişi tamamlanamadı (2FA kodu gönderilmedi veya oturum sıfırlandı).\nApple cihazınıza bildirim gelmezse 2FA penceresine \"sms\" yazın veya Ayarlar'dan rclone kanalını Beta'ya geçirin."
+
+msgid "iCloud Drive: двухфакторная аутентификация"
+msgstr "iCloud Drive: iki faktörlü kimlik doğrulama"
+
+msgid "Код 2FA не может быть пустым. Введите 6-значный код или «sms», либо нажмите Отмена."
+msgstr "2FA kodu boş olamaz. 6 haneli kodu veya \"sms\" yazın ya da İptal'e basın."

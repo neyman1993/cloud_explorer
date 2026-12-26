@@ -1218,7 +1218,7 @@ class DiskManager(wx.Dialog):
                 _n, params, _m = d.get_values()
                 cmd = self._build_generic_create_cmd(remote_name, "iclouddrive", params)
                 ok_cfg, err_cfg = self._execute_generic_or_icloud_config(
-                    CONF_PATH, remote_name, "iclouddrive", cmd, overwrite=True
+                    CONF_PATH, remote_name, "iclouddrive", cmd, params=params, overwrite=True
                 )
                 if not ok_cfg:
                     if not err_cfg:
@@ -1344,16 +1344,28 @@ class DiskManager(wx.Dialog):
     def _format_generic_setup_error(self, backend_type, err_cfg):
         err_low = (err_cfg or "").lower()
         if backend_type == "iclouddrive":
+            if "-900007" in err_low or "authsrpinit" in err_low or "http error 423" in err_low or "http error 429" in err_low:
+                return _(
+                    "Сервер Apple временно ограничил попытки входа (код -900007 / защита учётной записи).\n"
+                    "Подождите 15–30 минут перед следующей попыткой (не нажимайте «ОК» много раз подряд), "
+                    "войдите на icloud.com в браузере и при необходимости отключите VPN."
+                )
             if "incorrect username or password" in err_low or "401" in err_low:
                 return _(
                     "Неверный Apple ID или пароль (ошибка 401).\n"
                     "Для iCloud используйте основной пароль от Apple ID (пароль для приложений не подходит) "
                     "и убедитесь, что в настройках Apple ID включён «Доступ к данным iCloud в интернете»."
                 )
-            if 'unknown state "authenticate"' in err_low:
+            if "409" in err_low or "x-apple-edp" in err_low or "advanced data protection" in err_low:
                 return _(
-                    "rclone не поддерживает этот шаг входа в iCloud Drive через автоматический мастер (ошибка state \"authenticate\").\n"
-                    "Для работы iCloud в rclone требуется предварительная настройка через консоль `rclone config` (с включённой опцией доступа к данным iCloud в веб-браузере)."
+                    "Apple отклонил подтверждение 2FA (ошибка 409 / защита данных iCloud).\n"
+                    "Проверьте, что в настройках Apple ID включён «Доступ к данным iCloud в интернете» и выключена «Расширенная защита данных». "
+                    "При повторяющейся ошибке 409 переключите ветку rclone на «Бета» в Настройках."
+                )
+            if 'unknown state "authenticate"' in err_low or "2fa codes can't be blank" in err_low:
+                return _(
+                    "Вход в iCloud Drive не завершён (не передан код 2FA или сессия сброшена).\n"
+                    "Если код не приходит на устройство Apple, введите «sms» в окне запроса 2FA или переключите ветку rclone на «Бета» в Настройках."
                 )
             if "trust token" in err_low or "reauth" in err_low:
                 return _(
@@ -1390,7 +1402,7 @@ class DiskManager(wx.Dialog):
 
             cmd = self._build_generic_create_cmd(name, backend_type, params)
             ok_cfg, err_cfg = self._execute_generic_or_icloud_config(
-                CONF_PATH, name, backend_type, cmd, overwrite=False
+                CONF_PATH, name, backend_type, cmd, params=params, overwrite=False
             )
             if not ok_cfg:
                 if not err_cfg:
@@ -1924,42 +1936,278 @@ class DiskManager(wx.Dialog):
         logger.log_error(f"rclone interactive step failed ({backend_label}): {detail}")
         return False, detail
 
-    def _execute_generic_or_icloud_config(self, conf_path, name, backend_type, cmd, overwrite=False):
+    def _copy_remote_section(self, src_conf, src_section, dst_conf, dst_section):
+        tmp_cfg = configparser.ConfigParser()
+        tmp_cfg.optionxform = str
+        tmp_cfg.read(src_conf, encoding="utf-8")
+        if not tmp_cfg.has_section(src_section):
+            return False
+
+        main_cfg = configparser.ConfigParser()
+        main_cfg.optionxform = str
+        main_cfg.read(dst_conf, encoding="utf-8")
+        if main_cfg.has_section(dst_section):
+            main_cfg.remove_section(dst_section)
+        main_cfg.add_section(dst_section)
+        for k, v in tmp_cfg.items(src_section):
+            main_cfg.set(dst_section, k, v)
+        with open(dst_conf, "w", encoding="utf-8") as f:
+            main_cfg.write(f)
+        return True
+
+    def _prompt_nonempty_icloud_2fa(self, parent_win=None):
+        prompt = _(
+            "Введите одноразовый код подтверждения (2FA).\n"
+            "Для iCloud введите 6-значный код с устройства Apple или «sms», чтобы запросить код по SMS:"
+        )
+        title = _("iCloud Drive: двухфакторная аутентификация")
+
+        def ask_fn(win, holder):
+            if not win or win.IsBeingDeleted():
+                return
+            while True:
+                dlg = wx.TextEntryDialog(win, prompt, title, "")
+                apply_theme(dlg)
+                res = dlg.ShowModal()
+                val = dlg.GetValue().strip()
+                dlg.Destroy()
+                if res != wx.ID_OK:
+                    holder["val"] = None
+                    return
+                if not val:
+                    wx.MessageBox(
+                        _("Код 2FA не может быть пустым. Введите 6-значный код или «sms», либо нажмите Отмена."),
+                        _("Ошибка"),
+                        wx.OK | wx.ICON_WARNING,
+                        parent=win,
+                    )
+                    continue
+                holder["val"] = val
+                return
+
+        return self._run_ui_dialog(ask_fn, None, parent_win=parent_win)
+
+    def _run_icloud_wizard(self, final_section, params, state=None, parent_win=None):
+        """
+        Создаёт/переавторизует iCloud в изолированном временном конфиге через интерактивный
+        `rclone config` (без терминала и без `--non-interactive`), так как только `rclone config`
+        корректно ждёт код 2FA/SMS через stdin в одном процессе.
+        """
+        fd, tmp_conf = tempfile.mkstemp(prefix="ce_icloud_", suffix=".conf")
+        os.close(fd)
+        tmp_section = "_icloud_tmp"
+        password = params.get("password") or ""
+        apple_id = (params.get("apple_id") or "").strip()
+        service = (params.get("service") or "drive").strip()
+
+        si = subprocess.STARTUPINFO()
+        si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+        si.wShowWindow = 0
+
+        try:
+            proc = subprocess.Popen(
+                [RCLONE_EXE, "--config", tmp_conf, "config"],
+                startupinfo=si,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                bufsize=0,
+            )
+            if state is not None:
+                state["proc"] = proc
+
+            q = queue.Queue()
+
+            def reader():
+                fd_out = proc.stdout.fileno()
+                try:
+                    while True:
+                        chunk = os.read(fd_out, 512)
+                        if not chunk:
+                            break
+                        q.put(chunk.decode("utf-8", errors="ignore"))
+                except Exception:
+                    pass
+                finally:
+                    q.put(None)
+
+            threading.Thread(target=reader, daemon=True).start()
+
+            stage = 0
+            # Stages before Apple SRP auth:
+            # 0: New remote ("n")
+            # 1: Remote name
+            # 2: Storage type ("iclouddrive")
+            # 3: service ("drive" / "photos")
+            # 4: apple_id
+            # 5: password choice ("y")
+            # 6: enter password
+            # 7: confirm password
+            # 8: edit advanced config ("n")
+            # 9: post-auth (2FA/SMS prompts, "Keep this" -> "y", "q) Quit" -> "q")
+            kept = False
+            all_chunks = []
+            buf = ""
+            eof = False
+            last_rx = time.monotonic()
+
+            def _send(val):
+                nonlocal buf, last_rx
+                proc.stdin.write((val + "\n").encode("utf-8"))
+                proc.stdin.flush()
+                buf = ""
+                last_rx = time.monotonic()
+
+            while not eof:
+                if state and state.get("cancelled"):
+                    return False, ""
+                try:
+                    item = q.get(timeout=0.15)
+                    if item is None:
+                        eof = True
+                    else:
+                        all_chunks.append(item)
+                        buf += item
+                        last_rx = time.monotonic()
+                except queue.Empty:
+                    if proc.poll() is not None and q.empty():
+                        break
+                    if not buf.strip():
+                        continue
+                    idle = time.monotonic() - last_rx
+                    low = buf.lower()
+
+                    if stage == 0 and "n) new remote" in low and idle >= 0.15:
+                        _send("n")
+                        stage = 1
+                    elif stage == 1 and "enter name for new remote" in low and idle >= 0.15:
+                        _send(tmp_section)
+                        stage = 2
+                    elif stage == 2 and ("type of storage to configure" in low or "(iclouddrive)" in low) and idle >= 0.35:
+                        _send("iclouddrive")
+                        stage = 3
+                    elif stage == 3 and "option service." in low and idle >= 0.15:
+                        _send(service)
+                        stage = 4
+                    elif stage == 4 and "option apple_id." in low and idle >= 0.15:
+                        _send(apple_id)
+                        stage = 5
+                    elif stage == 5 and "option password." in low and "y) yes" in low and idle >= 0.15:
+                        _send("y")
+                        stage = 6
+                    elif stage == 6 and "enter the password:" in low and idle >= 0.15:
+                        _send(password)
+                        stage = 7
+                    elif stage == 7 and "confirm the password:" in low and idle >= 0.15:
+                        _send(password)
+                        stage = 8
+                    elif stage == 8 and "edit advanced config?" in low and idle >= 0.15:
+                        _send("n")
+                        stage = 9
+                    elif stage >= 9 and idle >= 0.30:
+                        if "keep this" in low and ("y) yes" in low or "y/e/d" in low):
+                            _send("y")
+                            kept = True
+                        elif kept and "q) quit config" in low:
+                            _send("q")
+                        elif "edit advanced config?" in low:
+                            _send("n")
+                        elif "already have a token" in low or "use auto config" in low:
+                            _send("y")
+                        else:
+                            lines = [ln.strip() for ln in buf.splitlines() if ln.strip()]
+                            last = lines[-1].lower() if lines else ""
+                            is_waiting_for_2fa = (
+                                "enter a value" in low
+                                or "enter a string" in low
+                                or "option " in low
+                                or "verification code" in low
+                                or last.endswith((">", "?"))
+                                or ("2fa" in low and not last.startswith("202"))
+                            )
+                            if is_waiting_for_2fa:
+                                code_val = self._prompt_nonempty_icloud_2fa(parent_win=parent_win)
+                                if code_val is None:
+                                    self._terminate_proc_tree(state if state is not None else {"proc": proc, "cancelled": False})
+                                    return False, ""
+                                _send(code_val)
+
+            try:
+                rc = proc.wait(timeout=15)
+            except Exception:
+                rc = proc.poll()
+
+            if state and state.get("cancelled"):
+                return False, ""
+
+            full_out = "".join(all_chunks)
+            if password:
+                full_out = full_out.replace(password, "<redacted>")
+
+            if rc == 0:
+                val_res = subprocess.run(
+                    [RCLONE_EXE, "--config", tmp_conf, "lsd", f"{tmp_section}:", "--max-depth", "1"],
+                    startupinfo=si,
+                    stdin=subprocess.DEVNULL,
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="ignore",
+                    timeout=25,
+                )
+                if val_res.returncode != 0:
+                    err_lsd = (val_res.stderr or val_res.stdout or "iCloud validation failed").strip()
+                    return False, err_lsd
+                if self._copy_remote_section(tmp_conf, tmp_section, CONF_PATH, final_section):
+                    save_config_now()
+                    return True, ""
+                return False, _("Не удалось сохранить данные авторизации.")
+
+            err_lines = [
+                ln.strip() for ln in full_out.splitlines()
+                if ln.strip() and not ln.strip().startswith(("Usage:", "Flags:", "Use ", "--", "-h,"))
+            ]
+            detail = "\n".join(err_lines[-8:]) if err_lines else _("Авторизация не завершена.")
+            logger.log_error(f"iCloud wizard failed ({final_section}): {detail}")
+            return False, detail
+        except Exception as ex:
+            if state and state.get("cancelled"):
+                return False, ""
+            return False, str(ex)
+        finally:
+            try:
+                if os.path.exists(tmp_conf):
+                    os.remove(tmp_conf)
+            except Exception:
+                pass
+
+    def _execute_generic_or_icloud_config(self, conf_path, name, backend_type, cmd, params=None, overwrite=False):
         backup_section = self._snapshot_remote_section(name) if overwrite else None
 
         def worker(state, wait_dlg):
             if backend_type == "iclouddrive":
-                ok, err = self._run_rclone_interactive_stdin(
-                    conf_path,
-                    cmd,
-                    "iCloud",
+                return self._run_icloud_wizard(
+                    final_section=name,
+                    params=params or {},
                     state=state,
                     parent_win=wait_dlg,
                 )
-            else:
-                ok, err = self._execute_rclone_config_steps(
-                    conf_path=conf_path,
-                    section_name=name,
-                    backend_type=backend_type,
-                    initial_args=cmd,
-                    backend_label=backend_type,
-                    state=state,
-                    parent_win=wait_dlg,
-                )
-            if not ok:
-                return False, err
-
-            if backend_type == "iclouddrive":
-                out, err_lsd, code_lsd = run_rclone_full(["lsd", f"{name}:", "--max-depth", "1"])
-                if code_lsd != 0:
-                    return False, (err_lsd or out or "iCloud validation failed").strip()
-            return True, ""
+            return self._execute_rclone_config_steps(
+                conf_path=conf_path,
+                section_name=name,
+                backend_type=backend_type,
+                initial_args=cmd,
+                backend_label=backend_type,
+                state=state,
+                parent_win=wait_dlg,
+            )
 
         label = "iCloud Drive" if backend_type == "iclouddrive" else backend_type
         wait_msg = _("Выполняется авторизация... Следуйте запросам на экране.")
         res = self._run_with_wait_dialog(label, wait_msg, worker)
         if not res.get("ok"):
-            self._restore_or_delete_remote_section(name, backup_section, overwrite=overwrite)
+            if backend_type != "iclouddrive":
+                self._restore_or_delete_remote_section(name, backup_section, overwrite=overwrite)
             if res.get("cancelled"):
                 return False, ""
             return False, res.get("err") or _("Авторизация не завершена.")
@@ -2212,22 +2460,7 @@ class DiskManager(wx.Dialog):
                             final_name = build_auto_remote_name(backend_type, login, self.get_existing_remote_names())
 
                         # Переносим готовую секцию из временного конфига в основной CONF_PATH
-                        tmp_cfg = configparser.ConfigParser()
-                        tmp_cfg.optionxform = str
-                        tmp_cfg.read(tmp_conf, encoding="utf-8")
-
-                        main_cfg = configparser.ConfigParser()
-                        main_cfg.optionxform = str
-                        main_cfg.read(CONF_PATH, encoding="utf-8")
-
-                        if tmp_cfg.has_section(tmp_section):
-                            if main_cfg.has_section(final_name):
-                                main_cfg.remove_section(final_name)
-                            main_cfg.add_section(final_name)
-                            for k, v in tmp_cfg.items(tmp_section):
-                                main_cfg.set(final_name, k, v)
-                            with open(CONF_PATH, "w", encoding="utf-8") as f:
-                                main_cfg.write(f)
+                        if self._copy_remote_section(tmp_conf, tmp_section, CONF_PATH, final_name):
                             append_remote_to_order(final_name)
                             save_config_now()
                             ok = True
