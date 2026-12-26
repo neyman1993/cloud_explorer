@@ -1626,3 +1626,57 @@ msgstr "iCloud Drive: iki faktörlü kimlik doğrulama"
 
 msgid "Код 2FA не может быть пустым. Введите 6-значный код или «sms», либо нажмите Отмена."
 msgstr "2FA kodu boş olamaz. 6 haneli kodu veya \"sms\" yazın ya da İptal'e basın."
+
+msgid "Сервис iCloud (drive — iCloud Drive, photos — Фото iCloud)"
+msgstr "iCloud hizmeti (drive = iCloud Drive, photos = iCloud Fotoğraflar)"
+
+msgid "Apple ID (email)"
+msgstr "Apple ID (e-posta)"
+
+msgid "Основной пароль Apple ID"
+msgstr "Ana Apple ID parolası"
+
+msgid "Логин / имя пользователя"
+msgstr "Kullanıcı adı / oturum açma"
+
+msgid "Пароль"
+msgstr "Parola"
+
+msgid "Секретный ключ OTP (необязательно)"
+msgstr "OTP gizli anahtarı (isteğe bağlı)"
+
+msgid "Сервер / хост"
+msgstr "Sunucu / ana bilgisayar"
+
+msgid "Порт"
+msgstr "Bağlantı noktası"
+
+msgid "URL / адрес подключения"
+msgstr "URL / bağlantı adresi"
+
+msgid "Тип сервера / провайдер"
+msgstr "Sunucu türü / sağlayıcı"
+
+msgid "Токен доступа"
+msgstr "Erişim belirteci"
+
+msgid "Файл ключа (необязательно)"
+msgstr "Anahtar dosyası (isteğe bağlı)"
+
+msgid "Кодовая фраза"
+msgstr "Parola cümlesi"
+
+msgid "Конечная точка (Endpoint)"
+msgstr "Uç nokta (Endpoint)"
+
+msgid "Регион"
+msgstr "Bölge"
+
+msgid "Ключ доступа (Access Key ID)"
+msgstr "Erişim Anahtarı (Access Key ID)"
+
+msgid "Секретный ключ (Secret Access Key)"
+msgstr "Gizli Anahtar (Secret Access Key)"
+
+msgid "Код 2FA (если включена двухфакторная аутентификация)"
+msgstr "2FA kodu (iki faktörlü doğrulama etkinse)"

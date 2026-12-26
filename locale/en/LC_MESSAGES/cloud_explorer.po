@@ -1626,3 +1626,57 @@ msgstr "iCloud Drive: two-factor authentication"
 
 msgid "Код 2FA не может быть пустым. Введите 6-значный код или «sms», либо нажмите Отмена."
 msgstr "The 2FA code cannot be empty. Enter a 6-digit code or \"sms\", or click Cancel."
+
+msgid "Сервис iCloud (drive — iCloud Drive, photos — Фото iCloud)"
+msgstr "iCloud service (drive = iCloud Drive, photos = iCloud Photos)"
+
+msgid "Apple ID (email)"
+msgstr "Apple ID (email)"
+
+msgid "Основной пароль Apple ID"
+msgstr "Main Apple ID password"
+
+msgid "Логин / имя пользователя"
+msgstr "Username / login"
+
+msgid "Пароль"
+msgstr "Password"
+
+msgid "Секретный ключ OTP (необязательно)"
+msgstr "OTP secret key (optional)"
+
+msgid "Сервер / хост"
+msgstr "Server / host"
+
+msgid "Порт"
+msgstr "Port"
+
+msgid "URL / адрес подключения"
+msgstr "URL / connection address"
+
+msgid "Тип сервера / провайдер"
+msgstr "Server type / vendor"
+
+msgid "Токен доступа"
+msgstr "Access token"
+
+msgid "Файл ключа (необязательно)"
+msgstr "Key file (optional)"
+
+msgid "Кодовая фраза"
+msgstr "Passphrase"
+
+msgid "Конечная точка (Endpoint)"
+msgstr "Endpoint"
+
+msgid "Регион"
+msgstr "Region"
+
+msgid "Ключ доступа (Access Key ID)"
+msgstr "Access Key ID"
+
+msgid "Секретный ключ (Secret Access Key)"
+msgstr "Secret Access Key"
+
+msgid "Код 2FA (если включена двухфакторная аутентификация)"
+msgstr "2FA code (if two-factor authentication is enabled)"

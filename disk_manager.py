@@ -555,6 +555,48 @@ class OAuthWaitDlg(wx.Dialog):
             self.EndModal(wx.ID_CANCEL)
 
 
+def _localized_provider_option_label(backend_type, opt_name, help_text, required):
+    """Возвращает переведённую подпись для частых полей GenericProviderDlg без изменения имени ключа rclone."""
+    req_mark = "*" if required else ""
+    if backend_type == "iclouddrive":
+        icloud_map = {
+            "service": _("Сервис iCloud (drive — iCloud Drive, photos — Фото iCloud)"),
+            "apple_id": _("Apple ID (email)"),
+            "password": _("Основной пароль Apple ID"),
+        }
+        if opt_name in icloud_map:
+            return f"{icloud_map[opt_name]}{req_mark}"
+
+    common_map = {
+        "user": _("Логин / имя пользователя"),
+        "username": _("Логин / имя пользователя"),
+        "pass": _("Пароль"),
+        "password": _("Пароль"),
+        "2fa": _("Код 2FA (если включена двухфакторная аутентификация)"),
+        "2fa_code": _("Код 2FA (если включена двухфакторная аутентификация)"),
+        "otp_secret_key": _("Секретный ключ OTP (необязательно)"),
+        "otp_secret": _("Секретный ключ OTP (необязательно)"),
+        "host": _("Сервер / хост"),
+        "port": _("Порт"),
+        "url": _("URL / адрес подключения"),
+        "vendor": _("Тип сервера / провайдер"),
+        "token": _("Токен доступа"),
+        "key_file": _("Файл ключа (необязательно)"),
+        "passphrase": _("Кодовая фраза"),
+        "endpoint": _("Конечная точка (Endpoint)"),
+        "region": _("Регион"),
+        "access_key_id": _("Ключ доступа (Access Key ID)"),
+        "secret_access_key": _("Секретный ключ (Secret Access Key)"),
+    }
+    if opt_name in common_map:
+        return f"{common_map[opt_name]}{req_mark}"
+
+    label_str = f"{opt_name}{req_mark}"
+    if help_text:
+        label_str += f" — {help_text[:90]}"
+    return label_str
+
+
 class GenericProviderDlg(wx.Dialog):
     """Универсальный диалог настройки любого провайдера rclone."""
 
@@ -616,9 +658,7 @@ class GenericProviderDlg(wx.Dialog):
                 if default_val is None:
                     default_val = "" if opt.get("Default") is None else str(opt.get("Default"))
 
-            label_str = f"{opt_name}{'*' if required else ''}"
-            if help_text:
-                label_str += f" — {help_text[:90]}"
+            label_str = _localized_provider_option_label(btype, opt_name, help_text, required)
             lbl = wx.StaticText(scroll, label=label_str)
             v.Add(lbl, 0, wx.LEFT | wx.RIGHT | wx.TOP, 8)
 
