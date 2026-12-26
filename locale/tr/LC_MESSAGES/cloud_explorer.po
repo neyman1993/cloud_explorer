@@ -1695,3 +1695,24 @@ msgstr "6 haneli doğrulama kodunu girin veya «SMS ile kod al» düğmesine bas
 
 msgid "Запрос кода по SMS отправлен..."
 msgstr "SMS kodu isteniyor..."
+
+msgid "Очистить корзину"
+msgstr "Çöp kutusunu boşalt"
+
+msgid "Этот облачный сервис не поддерживает просмотр объёма диска"
+msgstr "Bu bulut hizmeti disk alanı bilgisini desteklemiyor"
+
+msgid "Этот облачный сервис не поддерживает публичные ссылки."
+msgstr "Bu bulut hizmeti genel bağlantıları desteklemiyor."
+
+msgid "Публичная ссылка"
+msgstr "Genel bağlantı"
+
+msgid "Этот облачный сервис не поддерживает очистку корзины."
+msgstr "Bu bulut hizmeti çöp kutusu temizlemeyi desteklemiyor."
+
+msgid "Очистить корзину облака?"
+msgstr "Bulut çöp kutusu boşaltılsın mı?"
+
+msgid "Корзина очищена"
+msgstr "Çöp kutusu boşaltıldı"

@@ -620,20 +620,25 @@ class SearchResultsDlg(wx.Frame):
             self.parent.copy_move_items_to_cloud([item], "move", refresh_callback=self.on_search)
 
     def on_menu(self, e):
-        if not self.get_selected_item():
+        sel_item = self.get_selected_item()
+        if not sel_item:
             return
+        caps = self.parent.get_remote_capabilities(self.parent.item_remote(sel_item))
         m = wx.Menu()
         actions = [
             (_("Открыть") + "\tEnter", "open"),
             (_("Копировать") + "\tCtrl+C", "copy_windows"),
             (_("Переименовать") + "\tF2", "rename"),
-            (_("Копировать публичную ссылку") + "\tCtrl+L", "link"),
+        ]
+        if caps.get("public_link", True):
+            actions.append((_("Копировать публичную ссылку") + "\tCtrl+L", "link"))
+        actions.extend([
             (_("Свойства") + "\tAlt+Enter", "props"),
             (_("Копировать в..."), "copy_to"),
             (_("Переместить в..."), "move_to"),
             (_("Скачать") + "\tCtrl+D", "download"),
             (_("Удалить") + "\tDelete", "delete"),
-        ]
+        ])
         for text, action in actions:
             it = m.Append(wx.ID_ANY, text)
             self.Bind(wx.EVT_MENU, lambda evt, a=action: self.handle_selected(a), it)
@@ -944,6 +949,7 @@ class MainApp(wx.Frame):
         self.cur_rem = ""
         self.cur_path = ""
         self.quota_data = {}
+        self.remote_features_cache = {}
         self.transfer_windows = []
         self.current_items = []
         self.clipboard_entry = None
@@ -1448,26 +1454,85 @@ class MainApp(wx.Frame):
             return rtype
         return ""
 
+    def _set_menu_item_visible(self, menu, item, visible, after_item=None):
+        if not menu or not item:
+            return
+        attached = menu.FindItemById(item.GetId()) is not None
+        if visible and not attached:
+            pos = menu.GetMenuItemCount()
+            if after_item is not None:
+                for i in range(menu.GetMenuItemCount()):
+                    if menu.FindItemByPosition(i).GetId() == after_item.GetId():
+                        pos = i + 1
+                        break
+            menu.Insert(pos, item)
+        elif not visible and attached:
+            menu.Remove(item)
+
+    def get_remote_capabilities(self, rem=None):
+        if not rem:
+            return {
+                "about": False,
+                "public_link": False,
+                "cleanup": False,
+                "permanent_delete": False,
+                "is_drive": False,
+            }
+        rtype = get_remote_type(rem)
+        feats = self.remote_features_cache.get(rem) or {}
+        about_ok = bool(feats["About"]) if "About" in feats else (rtype != "iclouddrive")
+        link_ok = bool(feats["PublicLink"]) if "PublicLink" in feats else (rtype not in ("iclouddrive", "crypt"))
+        cleanup_ok = (rtype in ("yandex", "mailru", "drive")) or bool(feats.get("CleanUp", False))
+        perm_ok = rtype in ("yandex", "drive", "mega")
+        return {
+            "about": about_ok,
+            "public_link": link_ok,
+            "cleanup": cleanup_ok,
+            "permanent_delete": perm_ok,
+            "is_drive": rtype == "drive",
+        }
+
     def update_trash_menu_state(self):
+        caps = self.get_remote_capabilities(self.cur_rem)
         rtype = self.get_trash_remote_type()
 
         if rtype == "yandex":
             self.m_cleanup_trash.SetItemLabel(_("Очистить корзину Яндекс.Диска"))
-            self.m_cleanup_trash.Enable(True)
         elif rtype == "mailru":
             self.m_cleanup_trash.SetItemLabel(_("Очистить корзину Mail.ru"))
-            self.m_cleanup_trash.Enable(True)
         elif self.cur_rem and get_remote_type(self.cur_rem) == "drive":
             self.m_cleanup_trash.SetItemLabel(_("Очистить корзину Google Диска"))
-            self.m_cleanup_trash.Enable(True)
+        elif caps["cleanup"]:
+            self.m_cleanup_trash.SetItemLabel(_("Очистить корзину"))
         else:
             self.m_cleanup_trash.SetItemLabel(_("Корзина"))
-            self.m_cleanup_trash.Enable(False)
 
-        is_drive = bool(self.cur_rem and get_remote_type(self.cur_rem) == "drive")
+        self._set_menu_item_visible(
+            self.file_menu,
+            self.m_cleanup_trash,
+            caps["cleanup"],
+            after_item=self.m_dedupe,
+        )
+
+        is_drive = caps["is_drive"]
         has_rem = bool(self.cur_rem)
         self.m_sync.Enable(has_rem)
         self.m_dedupe.Enable(has_rem)
+
+        self._set_menu_item_visible(
+            self.view_menu,
+            self.m_quota_sub,
+            caps["about"],
+            after_item=self.m_sort_sub,
+        )
+        drive_anchor = self.m_quota_sub if caps["about"] else self.m_sort_sub
+        self._set_menu_item_visible(
+            self.view_menu,
+            self.m_drive_sub,
+            is_drive,
+            after_item=drive_anchor,
+        )
+
         for item_id in (2040, 2041, 2042, 2043, 2045):
             self.drive_menu.Enable(item_id, is_drive)
         self.drive_menu.Enable(2044, is_drive and self.drive_view_mode == "trashed_only")
@@ -1546,9 +1611,31 @@ class MainApp(wx.Frame):
 
         target_rem = self.cur_rem
 
+        def _apply_features(rem_name):
+            if self.IsBeingDeleted() or rem_name != self.cur_rem:
+                return
+            self.update_trash_menu_state()
+
         def q():
             if not target_rem:
                 return
+            if target_rem not in self.remote_features_cache:
+                feat_out, feat_err, feat_code = run_rclone_full(["backend", "features", f"{target_rem}:"], timeout=25)
+                if feat_code == 0 and feat_out:
+                    try:
+                        feat_json = json.loads(feat_out)
+                        feats = feat_json.get("Features") if isinstance(feat_json, dict) else None
+                        if isinstance(feats, dict):
+                            self.remote_features_cache[target_rem] = feats
+                            wx.CallAfter(_apply_features, target_rem)
+                    except Exception:
+                        pass
+
+            if not self.get_remote_capabilities(target_rem)["about"]:
+                if target_rem == self.cur_rem:
+                    self.quota_data = {}
+                return
+
             out = run_rclone(["about", f"{target_rem}:", "--json"])
             try:
                 parsed = json.loads(out)
@@ -1560,6 +1647,11 @@ class MainApp(wx.Frame):
         threading.Thread(target=q, daemon=True).start()
 
     def say_quota(self, key, label):
+        if self.cur_rem and not self.get_remote_capabilities(self.cur_rem)["about"]:
+            txt = _("Этот облачный сервис не поддерживает просмотр объёма диска")
+            self.SetStatusText(txt)
+            accessible_helper.speak(txt)
+            return
         raw = self.quota_data.get(key)
         if raw is None:
             txt = f"{label}: {_('неизвестно')}"
@@ -2005,6 +2097,12 @@ class MainApp(wx.Frame):
         if not item:
             return
         rem = self.item_remote(item)
+        if not self.get_remote_capabilities(rem)["public_link"]:
+            msg = _("Этот облачный сервис не поддерживает публичные ссылки.")
+            self.SetStatusText(msg)
+            accessible_helper.speak(msg)
+            wx.MessageBox(msg, _("Публичная ссылка"), wx.OK | wx.ICON_INFORMATION, parent=self)
+            return
         cmd = ["link", *self._drive_scope_flags(rem)]
         if unlink:
             cmd.append("--unlink")
@@ -2035,6 +2133,8 @@ class MainApp(wx.Frame):
 
         if code != 0 or not link:
             detail = (stderr or stdout or _("не поддерживается")).strip()
+            if "doesn't support public links" in detail.lower():
+                detail = _("Этот облачный сервис не поддерживает публичные ссылки.")
             msg = f"{_('Не удалось получить публичную ссылку')}:\n{detail}"
             self.SetStatusText(f"{_('Не удалось получить публичную ссылку')}: {detail}")
             accessible_helper.speak(_("Не удалось получить публичную ссылку"))
@@ -2283,28 +2383,36 @@ class MainApp(wx.Frame):
 
         if items_sel:
             n = self.get_selected_name()
+            caps = self.get_remote_capabilities(self.item_remote(items_sel[0]))
             menu_items = [
                 (_("Открыть") + "\tEnter", "open"),
                 (_("Копировать") + "\tCtrl+C", "copy_clipboard"),
                 (_("Вырезать") + "\tCtrl+X", "cut"),
                 (_("Переименовать") + "\tF2", "rename"),
-                (_("Копировать публичную ссылку") + "\tCtrl+L", "link"),
-                (_("Публичная ссылка со сроком..."), "link_expire"),
-                (_("Удалить публичную ссылку"), "unlink"),
+            ]
+            if caps["public_link"]:
+                menu_items.extend([
+                    (_("Копировать публичную ссылку") + "\tCtrl+L", "link"),
+                    (_("Публичная ссылка со сроком..."), "link_expire"),
+                    (_("Удалить публичную ссылку"), "unlink"),
+                ])
+            menu_items.extend([
                 (_("Свойства") + "\tAlt+Enter", "props"),
                 (_("Копировать в..."), "copy"),
                 (_("Переместить в..."), "move"),
                 (_("Скачать") + "\tCtrl+D", "dl"),
                 (_("Удалить") + "\tDelete", "del"),
-                (_("Удалить навсегда") + "\tShift+Delete", "del_perm"),
-            ]
-            if self.cur_rem and get_remote_type(self.cur_rem) == "drive" and self.drive_view_mode == "trashed_only":
+            ])
+            if caps["permanent_delete"]:
+                menu_items.append((_("Удалить навсегда") + "\tShift+Delete", "del_perm"))
+            if caps["is_drive"] and self.drive_view_mode == "trashed_only":
                 menu_items.append((_("Восстановить из корзины"), "untrash"))
 
             for txt, cmd in menu_items:
                 it = m.Append(wx.ID_ANY, txt)
                 self.Bind(wx.EVT_MENU, lambda evt, c=cmd, name=n: self.handle_action(c, name), it)
         else:
+            caps = self.get_remote_capabilities(self.cur_rem)
             it_ref = m.Append(wx.ID_ANY, _("Обновить") + "\tF5")
             self.Bind(wx.EVT_MENU, lambda evt: self.refresh_files(announce=True), it_ref)
             if self.cur_rem:
@@ -2312,7 +2420,7 @@ class MainApp(wx.Frame):
                 self.Bind(wx.EVT_MENU, self.on_sync_folder, it_sync)
                 it_dedupe = m.Append(wx.ID_ANY, _("Поиск и удаление дубликатов..."))
                 self.Bind(wx.EVT_MENU, self.on_dedupe, it_dedupe)
-            if self.get_trash_remote_type() or (self.cur_rem and get_remote_type(self.cur_rem) == "drive"):
+            if caps["cleanup"]:
                 cleanup_item = m.Append(wx.ID_ANY, self.m_cleanup_trash.GetItemLabel())
                 self.Bind(wx.EVT_MENU, self.on_cleanup_trash, cleanup_item)
 
@@ -2516,12 +2624,14 @@ class MainApp(wx.Frame):
         self.do_delete_items(self.get_selected_items_data())
 
     def on_cleanup_trash(self, e):
+        caps = self.get_remote_capabilities(self.cur_rem)
         rtype = self.get_trash_remote_type()
         if not rtype and self.cur_rem and get_remote_type(self.cur_rem) == "drive":
             rtype = "drive"
-        if not rtype:
-            self.SetStatusText(_("Очистка корзины поддерживается здесь для Яндекс.Диска, Mail.ru и Google Диска"))
-            accessible_helper.speak(_("Очистка корзины поддерживается здесь для Яндекс.Диска, Mail.ru и Google Диска"))
+        if not caps["cleanup"]:
+            msg = _("Этот облачный сервис не поддерживает очистку корзины.")
+            self.SetStatusText(msg)
+            accessible_helper.speak(msg)
             return
 
         if rtype == "yandex":
@@ -2530,9 +2640,12 @@ class MainApp(wx.Frame):
         elif rtype == "drive":
             confirm_text = _("Очистить корзину Google Диска?")
             done_text = _("Корзина Google Диска очищена")
-        else:
+        elif rtype == "mailru":
             confirm_text = _("Очистить корзину Mail.ru?")
             done_text = _("Корзина Mail.ru очищена")
+        else:
+            confirm_text = _("Очистить корзину облака?")
+            done_text = _("Корзина очищена")
 
         if wx.MessageBox(confirm_text, _("Корзина"), wx.YES_NO | wx.ICON_QUESTION) != wx.YES:
             return

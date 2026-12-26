@@ -1695,3 +1695,24 @@ msgstr "Enter the 6-digit verification code or click \"Get code via SMS\"."
 
 msgid "Запрос кода по SMS отправлен..."
 msgstr "SMS code requested..."
+
+msgid "Очистить корзину"
+msgstr "Empty trash"
+
+msgid "Этот облачный сервис не поддерживает просмотр объёма диска"
+msgstr "This cloud service does not support viewing disk space"
+
+msgid "Этот облачный сервис не поддерживает публичные ссылки."
+msgstr "This cloud service does not support public links."
+
+msgid "Публичная ссылка"
+msgstr "Public link"
+
+msgid "Этот облачный сервис не поддерживает очистку корзины."
+msgstr "This cloud service does not support emptying trash."
+
+msgid "Очистить корзину облака?"
+msgstr "Empty the cloud trash?"
+
+msgid "Корзина очищена"
+msgstr "Trash emptied"
