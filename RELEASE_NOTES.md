@@ -1,8 +1,11 @@
 [lang:ru]
-• Локализованы подписи частых полей в мастере настройки облачных сервисов (iCloud Drive — «Сервис iCloud», «Apple ID (email)», «Основной пароль Apple ID», а также поля логина, пароля, 2FA, URL, хоста, порта, ключей и др. для остальных сервисов) без изменения параметров rclone.
+• В окне двухфакторной аутентификации (2FA) для iCloud Drive добавлена отдельная кнопка «Получить код по SMS» — больше не нужно вручную вводить слово `sms`: достаточно нажать кнопку, после чего окно предложит ввести полученный код из СМС.
+• Обновлена встроенная справка с описанием новой кнопки «Получить код по SMS».
 
 [lang:en]
-• Localized common field labels in the universal cloud setup dialog (iCloud Drive service/Apple ID/password plus login, password, 2FA, URL, host, port, and key labels for other providers) without altering underlying rclone parameter names.
+• Added a dedicated "Get code via SMS" button to the iCloud Drive Two-Factor Authentication (2FA) dialog so you no longer need to type `sms` manually — clicking the button requests an SMS code and updates the prompt for entering the received digits.
+• Updated built-in Help with the new "Get code via SMS" button details.
 
 [lang:tr]
-• Evrensel bulut kurulum penceresindeki sık kullanılan alan etiketleri Türkçeye ve program dillerine çevrildi (iCloud Drive servis/Apple ID/parola ile diğer servislerde kullanıcı adı, parola, 2FA, URL, sunucu, bağlantı noktası ve anahtar alanları) — alttaki rclone parametre adları korunmuştur.
+• iCloud Drive İki Faktörlü Kimlik Doğrulama (2FA) penceresine ayrı bir «SMS ile kod al» düğmesi eklendi — artık elle `sms` yazmanız gerekmez; düğmeye bastığınızda SMS istenir ve ardından gelen kodu girmeniz için pencere güncellenir.
+• Dahili Yardım belgeleri yeni «SMS ile kod al» düğmesiyle güncellendi.

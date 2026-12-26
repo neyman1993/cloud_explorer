@@ -1680,3 +1680,18 @@ msgstr "Secret Access Key"
 
 msgid "Код 2FA (если включена двухфакторная аутентификация)"
 msgstr "2FA code (if two-factor authentication is enabled)"
+
+msgid "Запрос кода по SMS отправлен. Введите 6-значный код из СМС-сообщения:"
+msgstr "SMS code requested. Enter the 6-digit code from the text message:"
+
+msgid "Введите 6-значный код подтверждения с устройства Apple.\nЕсли уведомление не пришло или нет устройства Apple, нажмите кнопку «Получить код по SMS»."
+msgstr "Enter the 6-digit verification code from your Apple device.\nIf no notification arrived or you don't have an Apple device, click \"Get code via SMS\"."
+
+msgid "Получить код по SMS"
+msgstr "Get code via SMS"
+
+msgid "Введите 6-значный код подтверждения или нажмите «Получить код по SMS»."
+msgstr "Enter the 6-digit verification code or click \"Get code via SMS\"."
+
+msgid "Запрос кода по SMS отправлен..."
+msgstr "SMS code requested..."

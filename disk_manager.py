@@ -597,6 +597,75 @@ def _localized_provider_option_label(backend_type, opt_name, help_text, required
     return label_str
 
 
+class ICloud2FADlg(wx.Dialog):
+    """Доступный диалог ввода кода 2FA для iCloud с отдельной кнопкой запроса кода по SMS."""
+
+    def __init__(self, parent, sms_requested=False):
+        super().__init__(
+            parent,
+            title=_("iCloud Drive: двухфакторная аутентификация"),
+            size=(470, 260),
+            style=wx.DEFAULT_DIALOG_STYLE,
+        )
+        self.result_value = None
+
+        v = wx.BoxSizer(wx.VERTICAL)
+        msg_text = (
+            _("Запрос кода по SMS отправлен. Введите 6-значный код из СМС-сообщения:")
+            if sms_requested
+            else _(
+                "Введите 6-значный код подтверждения с устройства Apple.\n"
+                "Если уведомление не пришло или нет устройства Apple, нажмите кнопку «Получить код по SMS»."
+            )
+        )
+        lbl = wx.StaticText(self, label=msg_text)
+        lbl.Wrap(430)
+        v.Add(lbl, 0, wx.ALL | wx.EXPAND, 12)
+
+        self.code_ctrl = wx.TextCtrl(self, value="", style=wx.TE_PROCESS_ENTER)
+        v.Add(self.code_ctrl, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 12)
+
+        btns = wx.BoxSizer(wx.HORIZONTAL)
+        self.btn_ok = wx.Button(self, wx.ID_OK, _("ОК"))
+        self.btn_sms = wx.Button(self, label=_("Получить код по SMS"))
+        self.btn_cancel = wx.Button(self, wx.ID_CANCEL, _("Отмена"))
+        btns.Add(self.btn_ok, 0, wx.RIGHT, 8)
+        btns.Add(self.btn_sms, 0, wx.RIGHT, 8)
+        btns.Add(self.btn_cancel, 0)
+        v.Add(btns, 0, wx.ALIGN_CENTER | wx.ALL, 12)
+
+        self.SetSizer(v)
+        self.btn_ok.SetDefault()
+        self.SetAffirmativeId(wx.ID_OK)
+        self.SetEscapeId(wx.ID_CANCEL)
+
+        self.btn_ok.Bind(wx.EVT_BUTTON, self._on_ok)
+        self.code_ctrl.Bind(wx.EVT_TEXT_ENTER, self._on_ok)
+        self.btn_sms.Bind(wx.EVT_BUTTON, self._on_sms)
+        self.btn_cancel.Bind(wx.EVT_BUTTON, lambda e: self.EndModal(wx.ID_CANCEL))
+        apply_theme(self)
+        self.code_ctrl.SetFocus()
+
+    def _on_ok(self, e):
+        val = self.code_ctrl.GetValue().strip()
+        if not val:
+            wx.MessageBox(
+                _("Введите 6-значный код подтверждения или нажмите «Получить код по SMS»."),
+                _("Ошибка"),
+                wx.OK | wx.ICON_WARNING,
+                parent=self,
+            )
+            wx.CallAfter(self.code_ctrl.SetFocus)
+            return
+        self.result_value = val
+        self.EndModal(wx.ID_OK)
+
+    def _on_sms(self, e):
+        self.result_value = "sms"
+        accessible_helper.speak(_("Запрос кода по SMS отправлен..."))
+        self.EndModal(wx.ID_OK)
+
+
 class GenericProviderDlg(wx.Dialog):
     """Универсальный диалог настройки любого провайдера rclone."""
 
@@ -1995,35 +2064,18 @@ class DiskManager(wx.Dialog):
             main_cfg.write(f)
         return True
 
-    def _prompt_nonempty_icloud_2fa(self, parent_win=None):
-        prompt = _(
-            "Введите одноразовый код подтверждения (2FA).\n"
-            "Для iCloud введите 6-значный код с устройства Apple или «sms», чтобы запросить код по SMS:"
-        )
-        title = _("iCloud Drive: двухфакторная аутентификация")
-
+    def _prompt_nonempty_icloud_2fa(self, parent_win=None, sms_requested=False):
         def ask_fn(win, holder):
             if not win or win.IsBeingDeleted():
                 return
-            while True:
-                dlg = wx.TextEntryDialog(win, prompt, title, "")
-                apply_theme(dlg)
-                res = dlg.ShowModal()
-                val = dlg.GetValue().strip()
-                dlg.Destroy()
-                if res != wx.ID_OK:
+            dlg = ICloud2FADlg(win, sms_requested=sms_requested)
+            try:
+                if dlg.ShowModal() == wx.ID_OK:
+                    holder["val"] = dlg.result_value
+                else:
                     holder["val"] = None
-                    return
-                if not val:
-                    wx.MessageBox(
-                        _("Код 2FA не может быть пустым. Введите 6-значный код или «sms», либо нажмите Отмена."),
-                        _("Ошибка"),
-                        wx.OK | wx.ICON_WARNING,
-                        parent=win,
-                    )
-                    continue
-                holder["val"] = val
-                return
+            finally:
+                dlg.Destroy()
 
         return self._run_ui_dialog(ask_fn, None, parent_win=parent_win)
 
@@ -2086,6 +2138,7 @@ class DiskManager(wx.Dialog):
             # 8: edit advanced config ("n")
             # 9: post-auth (2FA/SMS prompts, "Keep this" -> "y", "q) Quit" -> "q")
             kept = False
+            sms_requested = False
             all_chunks = []
             buf = ""
             eof = False
@@ -2166,10 +2219,15 @@ class DiskManager(wx.Dialog):
                                 or ("2fa" in low and not last.startswith("202"))
                             )
                             if is_waiting_for_2fa:
-                                code_val = self._prompt_nonempty_icloud_2fa(parent_win=parent_win)
+                                code_val = self._prompt_nonempty_icloud_2fa(
+                                    parent_win=parent_win,
+                                    sms_requested=sms_requested,
+                                )
                                 if code_val is None:
                                     self._terminate_proc_tree(state if state is not None else {"proc": proc, "cancelled": False})
                                     return False, ""
+                                if code_val.lower() == "sms":
+                                    sms_requested = True
                                 _send(code_val)
 
             try:

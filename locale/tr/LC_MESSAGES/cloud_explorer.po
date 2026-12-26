@@ -1680,3 +1680,18 @@ msgstr "Gizli Anahtar (Secret Access Key)"
 
 msgid "Код 2FA (если включена двухфакторная аутентификация)"
 msgstr "2FA kodu (iki faktörlü doğrulama etkinse)"
+
+msgid "Запрос кода по SMS отправлен. Введите 6-значный код из СМС-сообщения:"
+msgstr "SMS kodu istendi. Gelen mesajdaki 6 haneli kodu girin:"
+
+msgid "Введите 6-значный код подтверждения с устройства Apple.\nЕсли уведомление не пришло или нет устройства Apple, нажмите кнопку «Получить код по SMS»."
+msgstr "Apple cihazınızdan gelen 6 haneli doğrulama kodunu girin.\nBildirim gelmediyse veya Apple cihazınız yoksa «SMS ile kod al» düğmesine basın."
+
+msgid "Получить код по SMS"
+msgstr "SMS ile kod al"
+
+msgid "Введите 6-значный код подтверждения или нажмите «Получить код по SMS»."
+msgstr "6 haneli doğrulama kodunu girin veya «SMS ile kod al» düğmesine basın."
+
+msgid "Запрос кода по SMS отправлен..."
+msgstr "SMS kodu isteniyor..."
